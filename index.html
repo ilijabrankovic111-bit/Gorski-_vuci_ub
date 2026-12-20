@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="sr">
 <head>
@@ -35,7 +34,9 @@ h3{font-size:16px;margin:0 0 8px}
 .tag{font-size:12px;background:#e6f1e9;color:#245b47;border-radius:20px;padding:4px 8px}
 #notice{padding:10px;border-radius:8px;background:#fff4d8;color:#604b13;margin-bottom:12px;display:none;white-space:pre-wrap}
 footer{text-align:center;color:#718078;font-size:12px;padding:20px}
-button:disabled{opacity:.5}
+button:disabled{opacity:.5;cursor:wait}
+.photo{width:100%;max-height:360px;object-fit:cover;border-radius:10px;display:block}
+@media(max-width:520px){header{padding:18px}main{margin:14px auto}.row{align-items:flex-start}}
 </style>
 </head>
 <body>
@@ -49,9 +50,9 @@ button:disabled{opacity:.5}
 <section id="login" class="card">
 <h2>Prijava na klupski sistem</h2>
 <p class="muted">Pristup imaju samo pozvani korisnici.</p>
-<label>E-mail adresa</label>
+<label for="email">E-mail adresa</label>
 <input id="email" type="email" autocomplete="username">
-<label>Lozinka</label>
+<label for="password">Lozinka</label>
 <input id="password" type="password" autocomplete="current-password">
 <button id="signIn">Prijavi se</button>
 <button id="forgot" class="secondary">Reset lozinke</button>
@@ -85,6 +86,7 @@ function msg(t){
 }
 function clearMsg(){
  $("notice").style.display="none";
+ $("notice").textContent="";
 }
 function show(id){
  ["login","app"].forEach(x=>$(x).classList.toggle("hidden",x!==id));
@@ -93,7 +95,7 @@ function esc(s){
  return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 function err(e){
- return `<p class="muted">Greška: ${esc(e.message)}</p>`;
+ return `<p class="muted">Greška: ${esc(e?.message||e||"Nepoznata greška")}</p>`;
 }
 
 async function init(){
@@ -103,9 +105,10 @@ async function init(){
   return;
  }
  db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
- const {data:{session}}=await db.auth.getSession();
- if(session){
-  user=session.user;
+ const {data,error}=await db.auth.getSession();
+ if(error){show("login");msg(error.message);return;}
+ if(data.session){
+  user=data.session.user;
   await loadProfile();
  }else{
   show("login");
@@ -124,26 +127,34 @@ async function init(){
 
 $("signIn").onclick=async()=>{
  clearMsg();
+ if(!db){msg("Sistem još nije učitan. Osvežite stranicu.");return;}
  const {error}=await db.auth.signInWithPassword({
-  email:$("email").value,
+  email:$("email").value.trim(),
   password:$("password").value
  });
  if(error)msg(error.message);
 };
 
 $("forgot").onclick=async()=>{
- const {error}=await db.auth.resetPasswordForEmail($("email").value);
+ clearMsg();
+ if(!db){msg("Sistem još nije učitan. Osvežite stranicu.");return;}
+ const email=$("email").value.trim();
+ if(!email){msg("Prvo unesite e-mail adresu.");return;}
+ const {error}=await db.auth.resetPasswordForEmail(email);
  msg(error?error.message:"Ako nalog postoji, poslat je link za promenu lozinke.");
 };
 
-$("signOut").onclick=()=>db.auth.signOut();
+$("signOut").onclick=async()=>{
+ if(db)await db.auth.signOut();
+};
 
 async function loadProfile(){
  const {data,error}=await db.from("profiles")
   .select("*").eq("id",user.id).single();
 
- if(error){
+ if(error||!data){
   show("app");
+  $("nav").innerHTML="";
   $("view").innerHTML='<div class="card"><h2>Profil nije podešen</h2><p class="muted">Administrator treba da proveri profil u bazi.</p></div>';
   return;
  }
@@ -154,16 +165,17 @@ async function loadProfile(){
  $("role").textContent=data.role==="admin"?"Trener / administrator":"Takmičar";
  show("app");
  renderNav();
- render();
+ await render();
 }
 
 function renderNav(){
  const items=[
   ["pregled","Pregled"],
   ["raspored","Raspored"],
-  ["moj","Moj profil"]
+  ["moj","Moj profil"],
+  ["galerija","Galerija"]
  ];
- if(profile.role==="admin"){
+ if(profile&&profile.role==="admin"){
   items.push(
    ["clanovi","Članovi"],
    ["unos","Novi trening"],
@@ -175,10 +187,10 @@ function renderNav(){
  ).join("");
 
  $("nav").querySelectorAll("button").forEach(b=>{
-  b.onclick=()=>{
+  b.onclick=async()=>{
    active=b.dataset.tab;
    renderNav();
-   render();
+   await render();
   };
  });
 }
@@ -203,16 +215,17 @@ async function render(){
    <h2>Najnoviji treninzi</h2>
    ${error?err(error):(ws||[]).map(w=>`
     <div class="item">
-     <div class="row"><strong>${esc(w.title)}</strong><span class="tag">${esc(w.status)}</span></div>
-     <div class="muted">${esc(w.workout_date)}</div>
+     <div class="row"><strong>${esc(w.title)}</strong><span class="tag">${esc(w.status||"")}</span></div>
+     <div class="muted">${esc(w.workout_date||"")}</div>
     </div>
    `).join("")||'<p class="muted">Još nema unetih treninga.</p>'}
   </div>`;
+  return;
  }
 
  if(active==="raspored"){
   const {data,error}=await db.from("workouts")
-   .select("*").order("workout_date");
+   .select("*").order("workout_date",{ascending:true});
 
   v.innerHTML=`
   <div class="card">
@@ -220,12 +233,13 @@ async function render(){
    ${error?err(error):(data||[]).map(w=>`
     <div class="item">
      <strong>${esc(w.title)}</strong>
-     <div>${esc(w.workout_date)} · ${esc(w.duration_minutes||"—")} min</div>
+     <div>${esc(w.workout_date||"")} · ${esc(w.duration_minutes||"—")} min</div>
      <p class="muted">${esc(w.description||"")}</p>
-     <span class="tag">${esc(w.status)}</span>
+     <span class="tag">${esc(w.status||"")}</span>
     </div>
    `).join("")||'<p class="muted">Raspored je trenutno prazan.</p>'}
   </div>`;
+  return;
  }
 
  if(active==="moj"){
@@ -238,7 +252,7 @@ async function render(){
    .eq("athlete_id",user.id)
    .order("marked_at",{ascending:false});
 
-  let workoutNames={};
+  const workoutNames={};
   if(attendance&&attendance.length){
    const ids=[...new Set(attendance.map(a=>a.workout_id))];
    const {data:ws}=await db.from("workouts")
@@ -246,18 +260,19 @@ async function render(){
    (ws||[]).forEach(w=>workoutNames[w.id]=w);
   }
 
+  const statusText={prisutan:"Prisutan",odsutan:"Odsutan",opravdano:"Opravdano odsutan"};
   v.innerHTML=`
   <div class="card">
    <h2>Moj profil</h2>
    <p><strong>${esc(profile.full_name||"")}</strong></p>
-   <p class="muted">Uloga: takmičar · Nalog: ${esc(user.email)}</p>
+   <p class="muted">Uloga: ${profile.role==="admin"?"trener / administrator":"takmičar"} · Nalog: ${esc(user.email)}</p>
    <h3>Moji treninzi i rezultati</h3>
    ${logError?err(logError):(logs||[]).map(x=>`
     <div class="item">${esc(x.entry_text)}
-     <div class="muted">${new Date(x.created_at).toLocaleDateString("sr-RS")}</div>
+     <div class="muted">${x.created_at?new Date(x.created_at).toLocaleDateString("sr-RS"):""}</div>
     </div>
    `).join("")||'<p class="muted">Još nema ličnih unosa.</p>'}
-   <label>Unesi izveštaj sa treninga</label>
+   <label for="logText">Unesi izveštaj sa treninga</label>
    <textarea id="logText" rows="3" placeholder="Vežbe, serije, ponavljanja, opterećenje..."></textarea>
    <button id="addLog">Sačuvaj unos</button>
   </div>
@@ -265,7 +280,6 @@ async function render(){
    <h2>Moje prisustvo</h2>
    ${attError?err(attError):(attendance||[]).map(a=>{
     const w=workoutNames[a.workout_id];
-    const statusText={prisutan:"Prisutan",odsutan:"Odsutan",opravdano:"Opravdano odsutan"};
     return `<div class="item">
      <strong>${esc(w?.title||"Trening")}</strong>
      <div class="muted">${esc(w?.workout_date||"")}</div>
@@ -276,12 +290,18 @@ async function render(){
 
   $("addLog").onclick=async()=>{
    const t=$("logText").value.trim();
-   if(!t)return;
+   if(!t){msg("Unesite tekst izveštaja.");return;}
    const {error}=await db.from("training_logs")
     .insert({athlete_id:user.id,entry_text:t});
    if(error)msg(error.message);
-   else render();
+   else{msg("Unos je sačuvan.");await render();}
   };
+  return;
+ }
+
+ if(active==="galerija"){
+  await renderGallery(v);
+  return;
  }
 
  if(active==="clanovi"&&profile.role==="admin"){
@@ -297,21 +317,22 @@ async function render(){
      <div><strong>${esc(p.full_name||"Bez imena")}</strong><div class="muted">${esc(p.role)}</div></div>
      <span class="tag">${p.role==="admin"?"Administrator":"Takmičar"}</span>
     </div>
-   `).join("")}
+   `).join("")||'<p class="muted">Nema članova za prikaz.</p>'}
   </div>`;
+  return;
  }
 
  if(active==="unos"&&profile.role==="admin"){
   v.innerHTML=`
   <div class="card">
    <h2>Planiraj novi trening</h2>
-   <label>Naziv treninga</label>
+   <label for="wTitle">Naziv treninga</label>
    <input id="wTitle" placeholder="Npr. Snaga – donji deo tela">
-   <label>Datum</label>
+   <label for="wDate">Datum</label>
    <input id="wDate" type="date">
-   <label>Trajanje (minuti)</label>
+   <label for="wDuration">Trajanje (minuti)</label>
    <input id="wDuration" type="number" value="90">
-   <label>Opis i sadržaj</label>
+   <label for="wDesc">Opis i sadržaj</label>
    <textarea id="wDesc" rows="5" placeholder="Vežbe, serije, ponavljanja, pauze..."></textarea>
    <button id="saveWorkout">Sačuvaj trening</button>
   </div>`;
@@ -335,13 +356,76 @@ async function render(){
     msg("Trening je sačuvan.");
     active="raspored";
     renderNav();
-    render();
+    await render();
    }
   };
+  return;
  }
 
  if(active==="prisustvo"&&profile.role==="admin"){
   await renderAttendance(v);
+  return;
+ }
+
+ v.innerHTML='<div class="card">Ova stranica nije dostupna za vaš nalog.</div>';
+}
+
+async function renderGallery(v){
+ const {data:files,error}=await db.storage
+  .from("galerija")
+  .list("",{sortBy:{column:"created_at",order:"desc"}});
+
+ if(error){
+  v.innerHTML=`<div class="card">${err(error)}</div>`;
+  return;
+ }
+
+ const photos=(files||[]).filter(f=>
+  /\.(jpg|jpeg|png|webp|gif)$/i.test(f.name)
+ );
+
+ v.innerHTML=`
+ <div class="card">
+  <h2>Galerija kluba</h2>
+  ${profile.role==="admin"?`
+   <label for="galleryFile">Izaberite fotografiju</label>
+   <input type="file" id="galleryFile" accept="image/*">
+   <button id="uploadPhoto">Dodaj fotografiju</button>
+  `:""}
+ </div>
+ <div class="grid">
+  ${photos.map(f=>{
+   const {data}=db.storage.from("Galerija").getPublicUrl(f.name);
+   return `
+    <div class="card">
+     <img class="photo" src="${esc(data.publicUrl)}" alt="Fotografija kluba">
+     ${profile.role==="admin"?`
+      <button class="deletePhoto secondary" data-name="${esc(f.name)}">Obriši</button>
+     `:""}
+    </div>`;
+  }).join("")||'<div class="card">Galerija je trenutno prazna.</div>'}
+ </div>`;
+
+ if(profile.role==="admin"){
+  $("uploadPhoto").onclick=async()=>{
+   const file=$("galleryFile").files[0];
+   if(!file){msg("Izaberite fotografiju.");return;}
+   const name=Date.now()+"_"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+   const {error}=await db.storage.from("Galerija").upload(name,file);
+   if(error){msg(error.message);return;}
+   msg("Fotografija je dodata.");
+   await render();
+  };
+
+  v.querySelectorAll(".deletePhoto").forEach(b=>{
+   b.onclick=async()=>{
+    if(!confirm("Obrisati fotografiju?"))return;
+    const {error}=await db.storage.from("Galerija").remove([b.dataset.name]);
+    if(error){msg(error.message);return;}
+    msg("Fotografija je obrisana.");
+    await render();
+   };
+  });
  }
 }
 
@@ -353,18 +437,18 @@ async function renderAttendance(v){
  if(wError){v.innerHTML=`<div class="card">${err(wError)}</div>`;return;}
 
  const {data:members,error:mError}=await db.from("profiles")
-  .select("id,full_name").eq("role","athlete").order("full_name");
+  .select("id,full_name").in("role",["athlete","admin"]).order("full_name");
 
  if(mError){v.innerHTML=`<div class="card">${err(mError)}</div>`;return;}
 
  v.innerHTML=`
  <div class="card">
   <h2>Evidencija prisustva</h2>
-  <label>Izaberi trening</label>
+  <label for="attendanceWorkout">Izaberi trening</label>
   <select id="attendanceWorkout">
    <option value="">Izaberi trening</option>
    ${(workouts||[]).map(w=>`
-    <option value="${w.id}">${esc(w.title)} – ${esc(w.workout_date)}</option>
+    <option value="${esc(w.id)}">${esc(w.title)} – ${esc(w.workout_date)}</option>
    `).join("")}
   </select>
   <div id="attendanceList"></div>
@@ -392,7 +476,7 @@ async function renderAttendance(v){
    ${(members||[]).map(m=>`
     <div class="item">
      <strong>${esc(m.full_name||"Bez imena")}</strong>
-     <select data-athlete="${m.id}">
+     <select data-athlete="${esc(m.id)}">
       <option value="">Izaberi status</option>
       <option value="prisutan" ${saved[m.id]==="prisutan"?"selected":""}>Prisutan</option>
       <option value="odsutan" ${saved[m.id]==="odsutan"?"selected":""}>Odsutan</option>
@@ -415,7 +499,7 @@ async function renderAttendance(v){
    }
 
    const records=selects.map(s=>({
-    workout_id:Number(workoutId),
+    workout_id:workoutId,
     athlete_id:s.dataset.athlete,
     status:s.value
    }));
