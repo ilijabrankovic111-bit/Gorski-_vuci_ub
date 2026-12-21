@@ -99,7 +99,7 @@ function err(e){
 }
 
 async function init(){
-alert("JAVASCRIPT RADI");
+ alert("JAVASCRIPT RADI");
 
  if(!window.supabase||!window.supabase.createClient){
   show("login");
@@ -586,4 +586,109 @@ async function renderGallery(v){
   v.querySelectorAll(".deletePhoto").forEach(b=>{
    b.onclick=async()=>{
     if(!confirm("Obrisati fotografiju?"))return;
-    const {error}=await db.storage.from("Galerija").remove([
+    const {error}=await db.storage.from("Galerija").remove([b.dataset.name]);
+    if(error){msg(error.message);return;}
+    msg("Fotografija je obrisana.");
+    await render();
+   };
+  });
+ }
+}
+
+async function renderAttendance(v){
+ const {data:workouts,error:wError}=await db.from("workouts")
+  .select("id,title,workout_date")
+  .order("workout_date",{ascending:false});
+
+ if(wError){v.innerHTML=`<div class="card">${err(wError)}</div>`;return;}
+
+ const {data:members,error:mError}=await db.from("profiles")
+  .select("id,full_name").in("role",["athlete","admin"]).order("full_name");
+
+ if(mError){v.innerHTML=`<div class="card">${err(mError)}</div>`;return;}
+
+ v.innerHTML=`
+ <div class="card">
+  <h2>Evidencija prisustva</h2>
+  <label for="attendanceWorkout">Izaberi trening</label>
+  <select id="attendanceWorkout">
+   <option value="">Izaberi trening</option>
+   ${(workouts||[]).map(w=>`
+    <option value="${esc(w.id)}">${esc(w.title)} – ${esc(w.workout_date)}</option>
+   `).join("")}
+  </select>
+  <div id="attendanceList"></div>
+ </div>`;
+
+ $("attendanceWorkout").onchange=async()=>{
+  const workoutId=$("attendanceWorkout").value;
+  if(!workoutId){
+   $("attendanceList").innerHTML="";
+   return;
+  }
+
+  const {data:existing,error}=await db.from("training_attendance")
+   .select("athlete_id,status").eq("workout_id",workoutId);
+
+  if(error){
+   $("attendanceList").innerHTML=err(error);
+   return;
+  }
+
+  const saved=Object.fromEntries((existing||[]).map(x=>[x.athlete_id,x.status]));
+
+  $("attendanceList").innerHTML=`
+   <p class="muted">Izaberite status za svakog člana.</p>
+   ${(members||[]).map(m=>`
+    <div class="item">
+     <strong>${esc(m.full_name||"Bez imena")}</strong>
+     <select data-athlete="${esc(m.id)}">
+      <option value="">Izaberi status</option>
+      <option value="prisutan" ${saved[m.id]==="prisutan"?"selected":""}>Prisutan</option>
+      <option value="odsutan" ${saved[m.id]==="odsutan"?"selected":""}>Odsutan</option>
+      <option value="opravdano" ${saved[m.id]==="opravdano"?"selected":""}>Opravdano odsutan</option>
+     </select>
+    </div>
+   `).join("")}
+   <button id="saveAttendance">Sačuvaj prisustvo svih članova</button>
+  `;
+
+  $("saveAttendance").onclick=async()=>{
+   const selects=[...$("attendanceList").querySelectorAll("select[data-athlete]")];
+   if(!selects.length){
+    msg("Nema članova za evidentiranje.");
+    return;
+   }
+   if(selects.some(s=>!s.value)){
+    msg("Izaberite status za svakog člana pre čuvanja.");
+    return;
+   }
+
+   const records=selects.map(s=>({
+    workout_id:workoutId,
+    athlete_id:s.dataset.athlete,
+    status:s.value
+   }));
+
+   $("saveAttendance").disabled=true;
+   const {error}=await db.from("training_attendance")
+    .upsert(records,{onConflict:"workout_id,athlete_id"});
+
+   $("saveAttendance").disabled=false;
+   if(error)msg(error.message);
+   else msg("Prisustvo svih članova je uspešno sačuvano.");
+  };
+ };
+}
+
+init();
+
+if("serviceWorker" in navigator){
+ window.addEventListener("load",()=>{
+  navigator.serviceWorker.register("/Gorski-_vuci_ub/sw.js")
+   .catch(error=>console.error("PWA greška:",error));
+ });
+}
+</script>
+</body>
+</html>
