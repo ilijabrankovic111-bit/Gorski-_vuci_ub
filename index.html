@@ -423,7 +423,7 @@ async function render(){
   }
 
   return;
- }
+ } 
  if(active==="napredak"){
   const {data:metrics,error}=await db.from("athlete_metrics")
    .select("id,athlete_id,body_weight,grip_strength,strength_result,endurance_result,notes,created_at")
@@ -446,7 +446,6 @@ async function render(){
     return;
    }
 
-   members=members||[];
    members=data||[];
   }else{
    members=[{
@@ -460,6 +459,38 @@ async function render(){
   );
 
   v.innerHTML=`
+   ${profile.role==="admin"?`
+    <div class="card">
+     <h2>Unos rezultata</h2>
+     <p class="muted">Unesite nove rezultate takmičara.</p>
+
+     <label for="metricAthlete">Takmičar</label>
+     <select id="metricAthlete">
+      <option value="">Izaberite takmičara</option>
+      ${members.map(m=>`
+       <option value="${esc(m.id)}">${esc(m.full_name||"Bez imena")}</option>
+      `).join("")}
+     </select>
+
+     <label for="metricWeight">Telesna masa (kg)</label>
+     <input id="metricWeight" type="number" min="30" max="250" step="0.1" placeholder="Npr. 90">
+
+     <label for="metricGrip">Snaga stiska (kg)</label>
+     <input id="metricGrip" type="number" min="0" max="300" step="0.1" placeholder="Rezultat dinamometra">
+
+     <label for="metricStrength">Test snage</label>
+     <input id="metricStrength" placeholder="Npr. čučanj 180 kg">
+
+     <label for="metricEndurance">Izdržljivost</label>
+     <input id="metricEndurance" placeholder="Npr. 60 sekundi">
+
+     <label for="metricNotes">Napomena</label>
+     <textarea id="metricNotes" rows="3" placeholder="Dodatne informacije..."></textarea>
+
+     <button id="saveMetric">Sačuvaj rezultat</button>
+    </div>
+   `:""}
+
    <div class="card">
     <h2>Napredak takmičara</h2>
     <p class="muted">Istorija rezultata i praćenje fizičke spreme.</p>
@@ -482,9 +513,49 @@ async function render(){
     `).join("")||'<p class="muted">Još nema unetih rezultata.</p>'}
    </div>`;
 
+  if(profile.role==="admin"){
+   $("saveMetric").onclick=async()=>{
+    const athleteId=$("metricAthlete").value;
+    const weight=$("metricWeight").value;
+    const grip=$("metricGrip").value;
+    const strength=$("metricStrength").value.trim();
+    const endurance=$("metricEndurance").value.trim();
+    const notes=$("metricNotes").value.trim();
+
+    if(!athleteId){
+     msg("Izaberite takmičara.");
+     return;
+    }
+
+    if(!weight&&!grip&&!strength&&!endurance&&!notes){
+     msg("Unesite bar jedan rezultat.");
+     return;
+    }
+
+    const payload={
+     athlete_id:athleteId,
+     body_weight:weight?Number(weight):null,
+     grip_strength:grip?Number(grip):null,
+     strength_result:strength||null,
+     endurance_result:endurance||null,
+     notes:notes||null
+    };
+
+    const {error}=await db.from("athlete_metrics").insert(payload);
+
+    if(error){
+     msg(error.message);
+     return;
+    }
+
+    await render();
+    msg("Rezultat je uspešno sačuvan.");
+   };
+  }
+
   return;
  }
- if(active==="pregled"){
+if(active==="pregled"){
   const {data:ws,error}=await db.from("workouts")
    .select("id,title,workout_date,status")
    .order("workout_date",{ascending:false}).limit(8);
