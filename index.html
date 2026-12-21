@@ -227,9 +227,10 @@ function renderNav(){
   ["pregled","Pregled"],
   ["raspored","Raspored"],
   ["moj","Moj profil"],
+  ["dolazak","Dolazak"],
   ["clanarina","Članarina"],
   ["galerija","Galerija"]
- ];
+];
  if(profile&&profile.role==="admin"){
   items.push(
    ["clanovi","Članovi"],
@@ -254,6 +255,174 @@ async function render(){
  clearMsg();
  const v=$("view");
  v.innerHTML='<div class="card">Učitavanje…</div>';
+
+ if(active==="dolazak"){
+  const {data:workouts,error:wError}=await db.from("workouts")
+   .select("id,title,workout_date")
+   .order("workout_date",{ascending:true});
+
+  if(wError){
+   v.innerHTML=`<div class="card">${err(wError)}</div>`;
+   return;
+  }
+
+  const {data:mine,error:myError}=await db.from("training_responses")
+   .select("workout_id,response")
+   .eq("athlete_id",user.id);
+
+  if(myError){
+   v.innerHTML=`<div class="card">${err(myError)}</div>`;
+   return;
+  }
+
+  const myResponses=Object.fromEntries(
+   (mine||[]).map(x=>[x.workout_id,x.response])
+  );
+
+  if(profile.role==="admin"){
+   const {data:members,error:mError}=await db.from("profiles")
+    .select("id,full_name,role")
+    .in("role",["athlete","admin"])
+    .order("full_name");
+
+   if(mError){
+    v.innerHTML=`<div class="card">${err(mError)}</div>`;
+    return;
+   }
+
+   v.innerHTML=`
+    <div class="card">
+     <h2>Potvrda dolaska na trening</h2>
+     <label for="responseWorkout">Izaberi trening</label>
+     <select id="responseWorkout">
+      <option value="">Izaberite trening</option>
+      ${(workouts||[]).map(w=>`
+       <option value="${w.id}">${esc(w.title)} – ${esc(w.workout_date)}</option>
+      `).join("")}
+     </select>
+     <div id="myResponseArea"></div>
+     <div id="allResponses"></div>
+    </div>`;
+
+   $("responseWorkout").onchange=async()=>{
+    const workoutId=$("responseWorkout").value;
+    if(!workoutId){
+     $("myResponseArea").innerHTML="";
+     $("allResponses").innerHTML="";
+     return;
+    }
+
+    const {data:responses,error}=await db.from("training_responses")
+     .select("athlete_id,response")
+     .eq("workout_id",workoutId);
+
+    if(error){
+     $("allResponses").innerHTML=err(error);
+     return;
+    }
+
+    const saved=Object.fromEntries(
+     (responses||[]).map(x=>[x.athlete_id,x.response])
+    );
+
+    $("myResponseArea").innerHTML=`
+     <div class="item">
+      <strong>Moj odgovor – trener</strong>
+      <select id="myArrival">
+       <option value="">Još nisam odgovorio</option>
+       <option value="dolazim" ${saved[user.id]==="dolazim"?"selected":""}>Dolazim</option>
+       <option value="ne_dolazim" ${saved[user.id]==="ne_dolazim"?"selected":""}>Ne dolazim</option>
+      </select>
+      <button id="saveMyArrival">Sačuvaj moj odgovor</button>
+     </div>`;
+
+    $("saveMyArrival").onclick=async()=>{
+     const response=$("myArrival").value;
+     if(!response){
+      msg("Izaberite svoj odgovor.");
+      return;
+     }
+
+     const {error}=await db.from("training_responses").upsert({
+      workout_id:workoutId,
+      athlete_id:user.id,
+      response:response,
+      updated_at:new Date().toISOString()
+     },{onConflict:"workout_id,athlete_id"});
+
+     if(error)msg(error.message);
+     else{
+      msg("Vaš odgovor je sačuvan.");
+      $("responseWorkout").dispatchEvent(new Event("change"));
+     }
+    };
+
+    const yes=(responses||[]).filter(x=>x.response==="dolazim").length;
+    const no=(responses||[]).filter(x=>x.response==="ne_dolazim").length;
+    const unanswered=(members||[]).filter(m=>!saved[m.id]).length;
+
+    $("allResponses").innerHTML=`
+     <h3>Odgovori članova</h3>
+     <p><strong>Dolaze:</strong> ${yes} · <strong>Ne dolaze:</strong> ${no} · <strong>Bez odgovora:</strong> ${unanswered}</p>
+     ${(members||[]).map(m=>`
+      <div class="item">
+       <strong>${esc(m.full_name||"Bez imena")}${m.id===user.id?" (ja)":""}</strong>
+       <span class="tag">${
+        saved[m.id]==="dolazim"?"Dolazi":
+        saved[m.id]==="ne_dolazim"?"Ne dolazi":"Nije odgovorio"
+       }</span>
+      </div>
+     `).join("")}
+    `;
+   };
+  }else{
+   v.innerHTML=`
+    <div class="card">
+     <h2>Da li dolaziš na trening?</h2>
+     ${(workouts||[]).map(w=>`
+      <div class="item">
+       <strong>${esc(w.title)}</strong>
+       <div class="muted">${esc(w.workout_date||"")}</div>
+       <label for="response_${w.id}">Tvoj odgovor</label>
+       <select id="response_${w.id}" data-workout="${w.id}">
+        <option value="">Izaberi odgovor</option>
+        <option value="dolazim" ${myResponses[w.id]==="dolazim"?"selected":""}>Dolazim</option>
+        <option value="ne_dolazim" ${myResponses[w.id]==="ne_dolazim"?"selected":""}>Ne dolazim</option>
+       </select>
+       <button data-save-response="${w.id}">Sačuvaj odgovor</button>
+      </div>
+     `).join("")||'<p class="muted">Trenutno nema zakazanih treninga.</p>'}
+    </div>`;
+
+   $("view").querySelectorAll("[data-save-response]").forEach(button=>{
+    button.onclick=async()=>{
+     const workoutId=button.dataset.saveResponse;
+     const response=$(`response_${workoutId}`).value;
+
+     if(!response){
+      msg("Izaberite da li dolazite ili ne dolazite.");
+      return;
+     }
+
+     button.disabled=true;
+
+     const {error}=await db.from("training_responses").upsert({
+      workout_id:workoutId,
+      athlete_id:user.id,
+      response:response,
+      updated_at:new Date().toISOString()
+     },{onConflict:"workout_id,athlete_id"});
+
+     button.disabled=false;
+
+     if(error)msg(error.message);
+     else msg("Vaš odgovor je uspešno sačuvan.");
+    };
+   });
+  }
+
+  return;
+ }
 
  if(active==="pregled"){
   const {data:ws,error}=await db.from("workouts")
