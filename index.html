@@ -106,16 +106,51 @@ async function init(){
   msg("Biblioteka za prijavu nije učitana. Proverite internet.");
   return;
  }
+
  db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
- const {data,error}=await db.auth.getSession();
- if(error){show("login");msg(error.message);return;}
- if(data.session){
-  user=data.session.user;
-  await loadProfile();
- }else{
-  show("login");
- }
+
  db.auth.onAuthStateChange(async(event,session)=>{
+  if(event==="PASSWORD_RECOVERY"){
+   user=session.user;
+   show("login");
+   $("view").innerHTML=`
+    <div class="card">
+     <h2>Postavljanje nove lozinke</h2>
+     <input id="newPassword" type="password" placeholder="Nova lozinka">
+     <input id="confirmPassword" type="password" placeholder="Ponovite novu lozinku">
+     <button id="saveNewPassword">Sačuvaj lozinku</button>
+     <p id="passwordMessage"></p>
+    </div>
+   `;
+
+   $("saveNewPassword").onclick=async()=>{
+    const password=$("newPassword").value;
+    const confirm=$("confirmPassword").value;
+
+    if(password.length<6){
+     $("passwordMessage").textContent="Lozinka mora imati najmanje 6 karaktera.";
+     return;
+    }
+
+    if(password!==confirm){
+     $("passwordMessage").textContent="Lozinke se ne poklapaju.";
+     return;
+    }
+
+    const {error}=await db.auth.updateUser({password});
+
+    if(error){
+     $("passwordMessage").textContent=error.message;
+    }else{
+     $("passwordMessage").textContent="Lozinka je uspešno sačuvana. Sada se možete prijaviti.";
+     await db.auth.signOut();
+     show("login");
+    }
+   };
+
+   return;
+  }
+
   if(session){
    user=session.user;
    await loadProfile();
@@ -125,6 +160,21 @@ async function init(){
    show("login");
   }
  });
+
+ const {data,error}=await db.auth.getSession();
+
+ if(error){
+  show("login");
+  msg(error.message);
+  return;
+ }
+
+ if(data.session){
+  user=data.session.user;
+  await loadProfile();
+ }else{
+  show("login");
+ }
 }
 
 $("signIn").onclick=async()=>{
@@ -142,7 +192,9 @@ $("forgot").onclick=async()=>{
  if(!db){msg("Sistem još nije učitan. Osvežite stranicu.");return;}
  const email=$("email").value.trim();
  if(!email){msg("Prvo unesite e-mail adresu.");return;}
- const {error}=await db.auth.resetPasswordForEmail(email);
+ const {error}=await db.auth.resetPasswordForEmail(email,{
+ redirectTo:"https://ilijabrankovic111-bit.github.io/Gorski-_vuci_ub/"
+});
  msg(error?error.message:"Ako nalog postoji, poslat je link za promenu lozinke.");
 };
 
