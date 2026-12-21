@@ -372,7 +372,7 @@ async function render(){
 
 async function renderGallery(v){
  const {data:files,error}=await db.storage
-  .from("galerija")
+  .from("Galerija")
   .list("",{sortBy:{column:"created_at",order:"desc"}});
 
  if(error){
