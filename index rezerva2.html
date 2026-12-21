@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#173d32">
+<title>GORSKI VUCI UB – Trening</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--green:#173d32;--green2:#245b47;--bg:#f3f6f4;--line:#dce5df;--muted:#64736b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font:15px system-ui,sans-serif;color:#17231d}
+header{background:var(--green);color:white;padding:20px max(18px,calc((100% - 1100px)/2))}
+header h1{font-size:22px;margin:0}
+header p{margin:5px 0 0;color:#d4e3da;font-size:13px}
+main{max-width:1100px;margin:20px auto;padding:0 16px}
+.card{background:white;border:1px solid var(--line);border-radius:14px;padding:17px;margin-bottom:14px;box-shadow:0 2px 8px #163d3210}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:15px}
+.navbtn,button{border:0;border-radius:9px;padding:10px 13px;background:var(--green2);color:white;font-weight:650;cursor:pointer}
+.navbtn{background:#e2ebe5;color:var(--green)}
+.navbtn.active{background:var(--green);color:white}
+input,select,textarea{width:100%;padding:11px;border:1px solid #cbd8d0;border-radius:9px;font:inherit;margin:5px 0 12px;background:white}
+label{font-size:13px;font-weight:650;color:#435249}
+h2{font-size:19px;margin:0 0 12px}
+h3{font-size:16px;margin:0 0 8px}
+.muted{color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.stat{background:#edf4ef;border-radius:12px;padding:14px}
+.stat strong{display:block;font-size:26px;color:var(--green)}
+.hidden{display:none!important}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.item{border-top:1px solid var(--line);padding:12px 0}
+.secondary{background:#e7eee9;color:var(--green)}
+.tag{font-size:12px;background:#e6f1e9;color:#245b47;border-radius:20px;padding:4px 8px}
+#notice{padding:10px;border-radius:8px;background:#fff4d8;color:#604b13;margin-bottom:12px;display:none;white-space:pre-wrap}
+footer{text-align:center;color:#718078;font-size:12px;padding:20px}
+button:disabled{opacity:.5;cursor:wait}
+.photo{width:100%;max-height:360px;object-fit:cover;border-radius:10px;display:block}
+@media(max-width:520px){header{padding:18px}main{margin:14px auto}.row{align-items:flex-start}}
+</style>
+</head>
+<body>
+<header>
+<h1>GORSKI VUCI UB</h1>
+<p>Klupski sistem za organizaciju i praćenje treninga · Sezona 2027.</p>
+</header>
+<main>
+<div id="notice"></div>
+
+<section id="login" class="card">
+<h2>Prijava na klupski sistem</h2>
+<p class="muted">Pristup imaju samo pozvani korisnici.</p>
+<label for="email">E-mail adresa</label>
+<input id="email" type="email" autocomplete="username">
+<label for="password">Lozinka</label>
+<input id="password" type="password" autocomplete="current-password">
+<button id="signIn">Prijavi se</button>
+<button id="forgot" class="secondary">Reset lozinke</button>
+</section>
+
+<section id="app" class="hidden">
+<div class="card row">
+<div>
+<strong id="welcome">Dobro došli</strong>
+<div id="role" class="muted"></div>
+</div>
+<button id="signOut" class="secondary">Odjava</button>
+</div>
+<nav id="nav"></nav>
+<div id="view"></div>
+</section>
+</main>
+<footer>GORSKI VUCI UB · Tug of War · 680 kg</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const $=id=>document.getElementById(id);
+let db=null,user=null,profile=null,active="pregled";
+
+const SUPABASE_URL="https://tigfqzmldaowxgygwklz.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable__mWhtRTa4jXCnG3-OE2IYA_DP6ED3AC";
+
+function msg(t){
+ $("notice").textContent=t;
+ $("notice").style.display="block";
+}
+function clearMsg(){
+ $("notice").style.display="none";
+ $("notice").textContent="";
+}
+function show(id){
+ ["login","app"].forEach(x=>$(x).classList.toggle("hidden",x!==id));
+}
+function esc(s){
+ return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function err(e){
+ return `<p class="muted">Greška: ${esc(e?.message||e||"Nepoznata greška")}</p>`;
+}
+
+async function init(){
+ alert("JAVASCRIPT RADI");
+
+ if(!window.supabase||!window.supabase.createClient){
+  show("login");
+  msg("Biblioteka za prijavu nije učitana. Proverite internet.");
+  return;
+ }
+ db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+ const {data,error}=await db.auth.getSession();
+ if(error){show("login");msg(error.message);return;}
+ if(data.session){
+  user=data.session.user;
+  await loadProfile();
+ }else{
+  show("login");
+ }
+ db.auth.onAuthStateChange(async(event,session)=>{
+  if(session){
+   user=session.user;
+   await loadProfile();
+  }else{
+   user=null;
+   profile=null;
+   show("login");
+  }
+ });
+}
+
+$("signIn").onclick=async()=>{
+ clearMsg();
+ if(!db){msg("Sistem još nije učitan. Osvežite stranicu.");return;}
+ const {error}=await db.auth.signInWithPassword({
+  email:$("email").value.trim(),
+  password:$("password").value
+ });
+ if(error)msg(error.message);
+};
+
+$("forgot").onclick=async()=>{
+ clearMsg();
+ if(!db){msg("Sistem još nije učitan. Osvežite stranicu.");return;}
+ const email=$("email").value.trim();
+ if(!email){msg("Prvo unesite e-mail adresu.");return;}
+ const {error}=await db.auth.resetPasswordForEmail(email);
+ msg(error?error.message:"Ako nalog postoji, poslat je link za promenu lozinke.");
+};
+
+$("signOut").onclick=async()=>{
+ if(db)await db.auth.signOut();
+};
+
+async function loadProfile(){
+ const {data,error}=await db.from("profiles")
+  .select("*").eq("id",user.id).single();
+
+ if(error||!data){
+  show("app");
+  $("nav").innerHTML="";
+  $("view").innerHTML='<div class="card"><h2>Profil nije podešen</h2><p class="muted">Administrator treba da proveri profil u bazi.</p></div>';
+  return;
+ }
+
+ profile=data;
+ active="pregled";
+ $("welcome").textContent=data.full_name||user.email;
+ $("role").textContent=data.role==="admin"?"Trener / administrator":"Takmičar";
+ show("app");
+ renderNav();
+ await render();
+}
+
+function renderNav(){
+ const items=[
+  ["pregled","Pregled"],
+  ["raspored","Raspored"],
+  ["moj","Moj profil"],
+  ["galerija","Galerija"]
+ ];
+ if(profile&&profile.role==="admin"){
+  items.push(
+   ["clanovi","Članovi"],
+   ["unos","Novi trening"],
+   ["prisustvo","Prisustvo"]
+  );
+ }
+ $("nav").innerHTML=items.map(([k,v])=>
+  `<button class="navbtn ${active===k?'active':''}" data-tab="${k}">${v}</button>`
+ ).join("");
+
+ $("nav").querySelectorAll("button").forEach(b=>{
+  b.onclick=async()=>{
+   active=b.dataset.tab;
+   renderNav();
+   await render();
+  };
+ });
+}
+
+async function render(){
+ clearMsg();
+ const v=$("view");
+ v.innerHTML='<div class="card">Učitavanje…</div>';
+
+ if(active==="pregled"){
+  const {data:ws,error}=await db.from("workouts")
+   .select("id,title,workout_date,status")
+   .order("workout_date",{ascending:false}).limit(8);
+
+  v.innerHTML=`
+  <div class="grid">
+   <div class="stat"><span class="muted">Sezona</span><strong>2027.</strong></div>
+   <div class="stat"><span class="muted">Kategorija</span><strong>680 kg</strong></div>
+   <div class="stat"><span class="muted">Uloga</span><strong>${profile.role==="admin"?"Trener":"Član"}</strong></div>
+  </div>
+  <div class="card">
+   <h2>Najnoviji treninzi</h2>
+   ${error?err(error):(ws||[]).map(w=>`
+    <div class="item">
+     <div class="row"><strong>${esc(w.title)}</strong><span class="tag">${esc(w.status||"")}</span></div>
+     <div class="muted">${esc(w.workout_date||"")}</div>
+    </div>
+   `).join("")||'<p class="muted">Još nema unetih treninga.</p>'}
+  </div>`;
+  return;
+ }
+
+ if(active==="raspored"){
+  const {data,error}=await db.from("workouts")
+   .select("*").order("workout_date",{ascending:true});
+
+  v.innerHTML=`
+  <div class="card">
+   <h2>Raspored treninga</h2>
+   ${error?err(error):(data||[]).map(w=>`
+    <div class="item">
+     <strong>${esc(w.title)}</strong>
+     <div>${esc(w.workout_date||"")} · ${esc(w.duration_minutes||"—")} min</div>
+     <p class="muted">${esc(w.description||"")}</p>
+     <span class="tag">${esc(w.status||"")}</span>
+    </div>
+   `).join("")||'<p class="muted">Raspored je trenutno prazan.</p>'}
+  </div>`;
+  return;
+ }
+
+ if(active==="moj"){
+  const {data:logs,error:logError}=await db.from("training_logs")
+   .select("*").eq("athlete_id",user.id)
+   .order("created_at",{ascending:false}).limit(20);
+
+  const {data:attendance,error:attError}=await db.from("training_attendance")
+   .select("workout_id,status,marked_at")
+   .eq("athlete_id",user.id)
+   .order("marked_at",{ascending:false});
+
+  const {data:details,error:detailsError}=await db.from("athlete_details")
+   .select("*").eq("id",user.id).maybeSingle();
+
+  const workoutNames={};
+  if(attendance&&attendance.length){
+   const ids=[...new Set(attendance.map(a=>a.workout_id))];
+   const {data:ws}=await db.from("workouts")
+    .select("id,title,workout_date").in("id",ids);
+   (ws||[]).forEach(w=>workoutNames[w.id]=w);
+  }
+
+  const statusText={prisutan:"Prisutan",odsutan:"Odsutan",opravdano:"Opravdano odsutan"};
+
+  v.innerHTML=`
+  <div class="card">
+   <h2>Moj profil</h2>
+   <p><strong>${esc(profile.full_name||"")}</strong></p>
+   <p class="muted">Uloga: ${profile.role==="admin"?"trener / administrator":"takmičar"} · Nalog: ${esc(user.email)}</p>
+  </div>
+
+  <div class="card">
+   <h2>Moji podaci i klupska oprema</h2>
+   ${detailsError?err(detailsError):""}
+
+   <label for="shoeSize">Broj obuće</label>
+   <input id="shoeSize" type="number" min="1" max="60" value="${esc(details?.shoe_size||"")}" placeholder="Npr. 43">
+
+   <label for="jerseySize">Veličina dresa</label>
+   <select id="jerseySize">
+    <option value="">Izaberite veličinu</option>
+    ${["XS","S","M","L","XL","XXL","XXXL"].map(x=>`<option value="${x}" ${details?.jersey_size===x?"selected":""}>${x}</option>`).join("")}
+   </select>
+
+   <label for="shortsSize">Veličina šortsa</label>
+   <select id="shortsSize">
+    <option value="">Izaberite veličinu</option>
+    ${["XS","S","M","L","XL","XXL","XXXL"].map(x=>`<option value="${x}" ${details?.shorts_size===x?"selected":""}>${x}</option>`).join("")}
+   </select>
+
+   <label for="tracksuitSize">Veličina trenerke</label>
+   <select id="tracksuitSize">
+    <option value="">Izaberite veličinu</option>
+    ${["XS","S","M","L","XL","XXL","XXXL"].map(x=>`<option value="${x}" ${details?.tracksuit_size===x?"selected":""}>${x}</option>`).join("")}
+   </select>
+
+   <label for="heightCm">Visina (cm)</label>
+   <input id="heightCm" type="number" min="100" max="250" value="${esc(details?.height_cm??"")}" placeholder="Npr. 186">
+
+   <label for="bodyWeight">Telesna masa (kg)</label>
+   <input id="bodyWeight" type="number" min="30" max="250" step="0.1" value="${esc(details?.body_weight_kg??"")}" placeholder="Npr. 90">
+
+   <label for="birthDate">Datum rođenja</label>
+   <input id="birthDate" type="date" value="${esc(details?.date_of_birth||"")}">
+
+   <label for="phoneNumber">Kontakt telefon</label>
+   <input id="phoneNumber" type="tel" value="${esc(details?.phone||"")}" placeholder="Broj telefona">
+
+   <label for="emergencyContact">Kontakt za hitne slučajeve</label>
+   <input id="emergencyContact" value="${esc(details?.emergency_contact||"")}" placeholder="Ime i broj telefona">
+
+   <label for="athleteNotes">Napomene</label>
+   <textarea id="athleteNotes" rows="3" placeholder="Dodatne informacije...">${esc(details?.notes||"")}</textarea>
+
+   <button id="saveAthleteDetails">Sačuvaj podatke</button>
+  </div>
+
+  <div class="card">
+   <h2>Moji treninzi i rezultati</h2>
+   ${logError?err(logError):(logs||[]).map(x=>`
+    <div class="item">${esc(x.entry_text)}
+     <div class="muted">${x.created_at?new Date(x.created_at).toLocaleDateString("sr-RS"):""}</div>
+    </div>
+   `).join("")||'<p class="muted">Još nema ličnih unosa.</p>'}
+   <label for="logText">Unesi izveštaj sa treninga</label>
+   <textarea id="logText" rows="3" placeholder="Vežbe, serije, ponavljanja, opterećenje..."></textarea>
+   <button id="addLog">Sačuvaj unos</button>
+  </div>
+
+  <div class="card">
+   <h2>Moje prisustvo</h2>
+   ${attError?err(attError):(attendance||[]).map(a=>{
+    const w=workoutNames[a.workout_id];
+    return `<div class="item">
+     <strong>${esc(w?.title||"Trening")}</strong>
+     <div class="muted">${esc(w?.workout_date||"")}</div>
+     <span class="tag">${statusText[a.status]||esc(a.status)}</span>
+    </div>`;
+   }).join("")||'<p class="muted">Još nema evidentiranog prisustva.</p>'}
+  </div>`;
+
+  $("saveAthleteDetails").onclick=async()=>{
+   const payload={
+    id:user.id,
+    shoe_size:$("shoeSize").value||null,
+    jersey_size:$("jerseySize").value||null,
+    shorts_size:$("shortsSize").value||null,
+    tracksuit_size:$("tracksuitSize").value||null,
+    height_cm:$("heightCm").value?Number($("heightCm").value):null,
+    body_weight_kg:$("bodyWeight").value?Number($("bodyWeight").value):null,
+    date_of_birth:$("birthDate").value||null,
+    phone:$("phoneNumber").value.trim()||null,
+    emergency_contact:$("emergencyContact").value.trim()||null,
+    notes:$("athleteNotes").value.trim()||null,
+    updated_at:new Date().toISOString()
+   };
+
+   const {error}=await db.from("athlete_details").upsert(payload);
+
+   if(error)msg(error.message);
+   else msg("Podaci o takmičaru su sačuvani.");
+  };
+
+  $("addLog").onclick=async()=>{
+   const t=$("logText").value.trim();
+   if(!t){msg("Unesite tekst izveštaja.");return;}
+   const {error}=await db.from("training_logs")
+    .insert({athlete_id:user.id,entry_text:t});
+   if(error)msg(error.message);
+   else{msg("Unos je sačuvan.");await render();}
+  };
+  return;
+ }
+
+ if(active==="galerija"){
+  await renderGallery(v);
+  return;
+ }
+
+ if(active==="clanovi"&&profile.role==="admin"){
+  const {data:members,error}=await db.from("profiles")
+   .select("id,full_name,role,created_at")
+   .eq("role","athlete")
+   .order("created_at");
+
+  if(error){
+   v.innerHTML=`<div class="card">${err(error)}</div>`;
+   return;
+  }
+
+  const ids=(members||[]).map(p=>p.id);
+  let detailsData=[];
+  let detailsError=null;
+
+  if(ids.length){
+   const result=await db.from("athlete_details")
+    .select("*").in("id",ids);
+   detailsData=result.data||[];
+   detailsError=result.error;
+  }
+
+  const detailsMap={};
+  detailsData.forEach(d=>detailsMap[d.id]=d);
+
+  v.innerHTML=`
+  <div class="card">
+   <h2>Članovi kluba</h2>
+   <p class="muted">Pregled i izmena podataka takmičara.</p>
+   <p class="muted">Nove korisnike pozivate kroz Supabase Auth → Users → Invite user.</p>
+   ${detailsError?err(detailsError):""}
+   ${(members||[]).map(p=>{
+    const d=detailsMap[p.id]||{};
+    return `
+     <div class="item">
+      <h3>${esc(p.full_name||"Bez imena")}</h3>
+      <div class="muted">Takmičar</div>
+
+      <label>Broj obuće</label>
+      <input id="shoe-${p.id}" type="text" value="${esc(d.shoe_size||"")}">
+
+      <label>Veličina dresa</label>
+      <input id="jersey-${p.id}" type="text" value="${esc(d.jersey_size||"")}">
+
+      <label>Veličina šortsa</label>
+      <input id="shorts-${p.id}" type="text" value="${esc(d.shorts_size||"")}">
+
+      <label>Veličina trenerke</label>
+      <input id="tracksuit-${p.id}" type="text" value="${esc(d.tracksuit_size||"")}">
+
+      <label>Visina (cm)</label>
+      <input id="height-${p.id}" type="number" value="${esc(d.height_cm??"")}">
+
+      <label>Telesna masa (kg)</label>
+      <input id="weight-${p.id}" type="number" step="0.1" value="${esc(d.body_weight_kg??"")}">
+
+      <label>Datum rođenja</label>
+      <input id="birth-${p.id}" type="date" value="${esc(d.date_of_birth||"")}">
+
+      <label>Kontakt telefon</label>
+      <input id="phone-${p.id}" type="tel" value="${esc(d.phone||"")}">
+
+      <label>Kontakt za hitne slučajeve</label>
+      <input id="emergency-${p.id}" type="text" value="${esc(d.emergency_contact||"")}">
+
+      <label>Napomene</label>
+      <textarea id="notes-${p.id}" rows="3">${esc(d.notes||"")}</textarea>
+
+      <button data-save-details="${p.id}">Sačuvaj podatke</button>
+     </div>
+    `;
+   }).join("")||'<p class="muted">Nema registrovanih takmičara.</p>'}
+  </div>`;
+
+  v.querySelectorAll("[data-save-details]").forEach(button=>{
+   button.onclick=async()=>{
+    const id=button.dataset.saveDetails;
+
+    const payload={
+     id:id,
+     shoe_size:$("shoe-"+id).value.trim()||null,
+     jersey_size:$("jersey-"+id).value.trim()||null,
+     shorts_size:$("shorts-"+id).value.trim()||null,
+     tracksuit_size:$("tracksuit-"+id).value.trim()||null,
+     height_cm:$("height-"+id).value?Number($("height-"+id).value):null,
+     body_weight_kg:$("weight-"+id).value?Number($("weight-"+id).value):null,
+     date_of_birth:$("birth-"+id).value||null,
+     phone:$("phone-"+id).value.trim()||null,
+     emergency_contact:$("emergency-"+id).value.trim()||null,
+     notes:$("notes-"+id).value.trim()||null,
+     updated_at:new Date().toISOString()
+    };
+
+    const {error}=await db.from("athlete_details").upsert(payload);
+
+    if(error){
+     msg(error.message);
+    }else{
+     msg("Podaci takmičara su sačuvani.");
+    }
+   };
+  });
+
+  return;
+ }
+
+ if(active==="unos"&&profile.role==="admin"){
+  v.innerHTML=`
+  <div class="card">
+   <h2>Planiraj novi trening</h2>
+   <label for="wTitle">Naziv treninga</label>
+   <input id="wTitle" placeholder="Npr. Snaga – donji deo tela">
+   <label for="wDate">Datum</label>
+   <input id="wDate" type="date">
+   <label for="wDuration">Trajanje (minuti)</label>
+   <input id="wDuration" type="number" value="90">
+   <label for="wDesc">Opis i sadržaj</label>
+   <textarea id="wDesc" rows="5" placeholder="Vežbe, serije, ponavljanja, pauze..."></textarea>
+   <button id="saveWorkout">Sačuvaj trening</button>
+  </div>`;
+
+  $("saveWorkout").onclick=async()=>{
+   const payload={
+    title:$("wTitle").value.trim(),
+    workout_date:$("wDate").value,
+    duration_minutes:Number($("wDuration").value),
+    description:$("wDesc").value,
+    status:"planiran",
+    created_by:user.id
+   };
+   if(!payload.title||!payload.workout_date){
+    msg("Unesite naziv i datum treninga.");
+    return;
+   }
+   const {error}=await db.from("workouts").insert(payload);
+   if(error)msg(error.message);
+   else{
+    msg("Trening je sačuvan.");
+    active="raspored";
+    renderNav();
+    await render();
+   }
+  };
+  return;
+ }
+
+ if(active==="prisustvo"&&profile.role==="admin"){
+  await renderAttendance(v);
+  return;
+ }
+
+ v.innerHTML='<div class="card">Ova stranica nije dostupna za vaš nalog.</div>';
+}
+
+async function renderGallery(v){
+ const {data:files,error}=await db.storage
+  .from("Galerija")
+  .list("",{sortBy:{column:"created_at",order:"desc"}});
+
+ if(error){
+  v.innerHTML=`<div class="card">${err(error)}</div>`;
+  return;
+ }
+
+ const photos=(files||[]).filter(f=>
+  /\.(jpg|jpeg|png|webp|gif)$/i.test(f.name)
+ );
+
+ v.innerHTML=`
+ <div class="card">
+  <h2>Galerija kluba</h2>
+  ${profile.role==="admin"?`
+   <label for="galleryFile">Izaberite fotografiju</label>
+   <input type="file" id="galleryFile" accept="image/*">
+   <button id="uploadPhoto">Dodaj fotografiju</button>
+  `:""}
+ </div>
+ <div class="grid">
+  ${photos.map(f=>{
+   const {data}=db.storage.from("Galerija").getPublicUrl(f.name);
+   return `
+    <div class="card">
+     <img class="photo" src="${esc(data.publicUrl)}" alt="Fotografija kluba">
+     ${profile.role==="admin"?`
+      <button class="deletePhoto secondary" data-name="${esc(f.name)}">Obriši</button>
+     `:""}
+    </div>`;
+  }).join("")||'<div class="card">Galerija je trenutno prazna.</div>'}
+ </div>`;
+
+ if(profile.role==="admin"){
+  $("uploadPhoto").onclick=async()=>{
+   const file=$("galleryFile").files[0];
+   if(!file){msg("Izaberite fotografiju.");return;}
+   const name=Date.now()+"_"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+   const {error}=await db.storage.from("Galerija").upload(name,file);
+   if(error){msg(error.message);return;}
+   msg("Fotografija je dodata.");
+   await render();
+  };
+
+  v.querySelectorAll(".deletePhoto").forEach(b=>{
+   b.onclick=async()=>{
+    if(!confirm("Obrisati fotografiju?"))return;
+    const {error}=await db.storage.from("Galerija").remove([b.dataset.name]);
+    if(error){msg(error.message);return;}
+    msg("Fotografija je obrisana.");
+    await render();
+   };
+  });
+ }
+}
+
+async function renderAttendance(v){
+ const {data:workouts,error:wError}=await db.from("workouts")
+  .select("id,title,workout_date")
+  .order("workout_date",{ascending:false});
+
+ if(wError){v.innerHTML=`<div class="card">${err(wError)}</div>`;return;}
+
+ const {data:members,error:mError}=await db.from("profiles")
+  .select("id,full_name").in("role",["athlete","admin"]).order("full_name");
+
+ if(mError){v.innerHTML=`<div class="card">${err(mError)}</div>`;return;}
+
+ v.innerHTML=`
+ <div class="card">
+  <h2>Evidencija prisustva</h2>
+  <label for="attendanceWorkout">Izaberi trening</label>
+  <select id="attendanceWorkout">
+   <option value="">Izaberi trening</option>
+   ${(workouts||[]).map(w=>`
+    <option value="${esc(w.id)}">${esc(w.title)} – ${esc(w.workout_date)}</option>
+   `).join("")}
+  </select>
+  <div id="attendanceList"></div>
+ </div>`;
+
+ $("attendanceWorkout").onchange=async()=>{
+  const workoutId=$("attendanceWorkout").value;
+  if(!workoutId){
+   $("attendanceList").innerHTML="";
+   return;
+  }
+
+  const {data:existing,error}=await db.from("training_attendance")
+   .select("athlete_id,status").eq("workout_id",workoutId);
+
+  if(error){
+   $("attendanceList").innerHTML=err(error);
+   return;
+  }
+
+  const saved=Object.fromEntries((existing||[]).map(x=>[x.athlete_id,x.status]));
+
+  $("attendanceList").innerHTML=`
+   <p class="muted">Izaberite status za svakog člana.</p>
+   ${(members||[]).map(m=>`
+    <div class="item">
+     <strong>${esc(m.full_name||"Bez imena")}</strong>
+     <select data-athlete="${esc(m.id)}">
+      <option value="">Izaberi status</option>
+      <option value="prisutan" ${saved[m.id]==="prisutan"?"selected":""}>Prisutan</option>
+      <option value="odsutan" ${saved[m.id]==="odsutan"?"selected":""}>Odsutan</option>
+      <option value="opravdano" ${saved[m.id]==="opravdano"?"selected":""}>Opravdano odsutan</option>
+     </select>
+    </div>
+   `).join("")}
+   <button id="saveAttendance">Sačuvaj prisustvo svih članova</button>
+  `;
+
+  $("saveAttendance").onclick=async()=>{
+   const selects=[...$("attendanceList").querySelectorAll("select[data-athlete]")];
+   if(!selects.length){
+    msg("Nema članova za evidentiranje.");
+    return;
+   }
+   if(selects.some(s=>!s.value)){
+    msg("Izaberite status za svakog člana pre čuvanja.");
+    return;
+   }
+
+   const records=selects.map(s=>({
+    workout_id:workoutId,
+    athlete_id:s.dataset.athlete,
+    status:s.value
+   }));
+
+   $("saveAttendance").disabled=true;
+   const {error}=await db.from("training_attendance")
+    .upsert(records,{onConflict:"workout_id,athlete_id"});
+
+   $("saveAttendance").disabled=false;
+   if(error)msg(error.message);
+   else msg("Prisustvo svih članova je uspešno sačuvano.");
+  };
+ };
+}
+
+init();
+
+if("serviceWorker" in navigator){
+ window.addEventListener("load",()=>{
+  navigator.serviceWorker.register("/Gorski-_vuci_ub/sw.js")
+   .catch(error=>console.error("PWA greška:",error));
+ });
+}
+</script>
+</body>
+</html>
