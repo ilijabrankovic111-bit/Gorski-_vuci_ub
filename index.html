@@ -424,7 +424,66 @@ async function render(){
 
   return;
  }
+ if(active==="napredak"){
+  const {data:metrics,error}=await db.from("athlete_metrics")
+   .select("id,athlete_id,body_weight,grip_strength,strength_result,endurance_result,notes,created_at")
+   .order("created_at",{ascending:false});
 
+  if(error){
+   v.innerHTML=`<div class="card">${err(error)}</div>`;
+   return;
+  }
+
+  let members=[];
+
+  if(profile.role==="admin"){
+   const {data,error:mError}=await db.from("profiles")
+    .select("id,full_name")
+    .in("role",["athlete","admin"]);
+
+   if(mError){
+    v.innerHTML=`<div class="card">${err(mError)}</div>`;
+    return;
+   }
+
+   members=members||[];
+   members=data||[];
+  }else{
+   members=[{
+    id:user.id,
+    full_name:profile.full_name
+   }];
+  }
+
+  const names=Object.fromEntries(
+   members.map(m=>[m.id,m.full_name||"Bez imena"])
+  );
+
+  v.innerHTML=`
+   <div class="card">
+    <h2>Napredak takmičara</h2>
+    <p class="muted">Istorija rezultata i praćenje fizičke spreme.</p>
+
+    ${(metrics||[]).map(m=>`
+     <div class="item">
+      ${profile.role==="admin"?`
+       <strong>${esc(names[m.athlete_id]||"Nepoznat takmičar")}</strong>
+      `:""}
+
+      <div class="muted">Datum: ${esc((m.created_at||"").slice(0,10))}</div>
+
+      <p>Telesna masa: <strong>${esc(m.body_weight??"—")} kg</strong></p>
+      <p>Snaga stiska: <strong>${esc(m.grip_strength??"—")} kg</strong></p>
+      <p>Test snage: <strong>${esc(m.strength_result??"—")}</strong></p>
+      <p>Izdržljivost: <strong>${esc(m.endurance_result??"—")}</strong></p>
+
+      ${m.notes?`<p class="muted">Napomena: ${esc(m.notes)}</p>`:""}
+     </div>
+    `).join("")||'<p class="muted">Još nema unetih rezultata.</p>'}
+   </div>`;
+
+  return;
+ }
  if(active==="pregled"){
   const {data:ws,error}=await db.from("workouts")
    .select("id,title,workout_date,status")
