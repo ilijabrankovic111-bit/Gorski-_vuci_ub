@@ -175,6 +175,7 @@ function renderNav(){
   ["pregled","Pregled"],
   ["raspored","Raspored"],
   ["moj","Moj profil"],
+  ["clanarina","Članarina"],
   ["galerija","Galerija"]
  ];
  if(profile&&profile.role==="admin"){
@@ -374,6 +375,225 @@ async function render(){
    if(error)msg(error.message);
    else{msg("Unos je sačuvan.");await render();}
   };
+  return;
+ }
+
+ if(active==="clanarina"){
+  const today=new Date();
+  const todayStr=
+   today.getFullYear()+"-"+
+   String(today.getMonth()+1).padStart(2,"0")+"-"+
+   String(today.getDate()).padStart(2,"0");
+
+  const monthsDue=start=>{
+   if(!start)return 0;
+   const parts=String(start).slice(0,7).split("-").map(Number);
+   return Math.max(0,
+    (today.getFullYear()-parts[0])*12+
+    (today.getMonth()+1-parts[1])+1
+   );
+  };
+
+  const money=n=>Number(n||0).toLocaleString("sr-RS")+" RSD";
+
+  const balanceText=(paid,due)=>{
+   const balance=paid-due;
+   if(balance<0)return "Dugovanje: "+money(Math.abs(balance));
+   if(balance>0)return "Avans: "+money(balance);
+   return "Članarina je izmirena.";
+  };
+
+  if(profile.role==="admin"){
+   const {data:members,error:mError}=await db.from("profiles")
+    .select("id,full_name")
+    .eq("role","athlete")
+    .order("created_at");
+
+   if(mError){
+    v.innerHTML=`<div class="card">${err(mError)}</div>`;
+    return;
+   }
+
+   const {data:memberships,error:sError}=await db
+    .from("athlete_memberships").select("*");
+
+   const {data:payments,error:pError}=await db
+    .from("membership_payments").select("*")
+    .order("paid_at",{ascending:false});
+
+   if(sError||pError){
+    v.innerHTML=`<div class="card">${err(sError||pError)}</div>`;
+    return;
+   }
+
+   const membershipMap={};
+   (memberships||[]).forEach(x=>{
+    membershipMap[x.athlete_id]=x;
+   });
+
+   const paymentMap={};
+   (payments||[]).forEach(x=>{
+    if(!paymentMap[x.athlete_id])paymentMap[x.athlete_id]=[];
+    paymentMap[x.athlete_id].push(x);
+   });
+
+   v.innerHTML=`
+    <div class="card">
+     <h2>Članarina</h2>
+     <p class="muted">Mesečna članarina iznosi 500 RSD. Uplate se evidentiraju u gotovini.</p>
+
+     ${(members||[]).map(p=>{
+      const membership=membershipMap[p.id];
+      const start=membership?.start_month||"";
+      const memberPayments=paymentMap[p.id]||[];
+      const paid=memberPayments.reduce((sum,x)=>sum+Number(x.amount||0),0);
+      const due=monthsDue(start)*500;
+
+      return `
+       <div class="item">
+        <h3>${esc(p.full_name||"Bez imena")}</h3>
+
+        <label>Početak članstva</label>
+        <input type="month" id="membership-start-${p.id}"
+         value="${esc(start.slice(0,7))}">
+
+        <button data-save-membership="${p.id}">
+         Sačuvaj početak članstva
+        </button>
+
+        <p>Ukupno zaduženje: <b>${money(due)}</b></p>
+        <p>Ukupno uplaćeno: <b>${money(paid)}</b></p>
+        <p><b>${start?balanceText(paid,due):"Početak članstva nije evidentiran."}</b></p>
+
+        <h3>Unos gotovinske uplate</h3>
+        <label>Iznos uplate (RSD)</label>
+        <input type="number" min="500" step="1"
+         id="membership-amount-${p.id}" placeholder="500">
+
+        <label>Datum uplate</label>
+        <input type="date" id="membership-date-${p.id}"
+         value="${todayStr}">
+
+        <button data-add-payment="${p.id}">
+         Evidentiraj uplatu
+        </button>
+
+        <h3>Istorija uplata</h3>
+        ${memberPayments.map(x=>`
+         <div class="muted">
+          ${esc(x.paid_at)} — ${money(x.amount)}
+         </div>
+        `).join("")||'<p class="muted">Nema evidentiranih uplata.</p>'}
+       </div>
+      `;
+     }).join("")||'<p class="muted">Nema registrovanih članova.</p>'}
+    </div>`;
+
+   v.querySelectorAll("[data-save-membership]").forEach(button=>{
+    button.onclick=async()=>{
+     const id=button.dataset.saveMembership;
+     const month=$("membership-start-"+id).value;
+
+     if(!month){
+      msg("Izaberite početak članstva.");
+      return;
+     }
+
+     const {error}=await db.from("athlete_memberships").upsert({
+      athlete_id:id,
+      start_month:month+"-01"
+     });
+
+     if(error)msg(error.message);
+     else{
+      msg("Početak članstva je sačuvan.");
+      await render();
+     }
+    };
+   });
+
+   v.querySelectorAll("[data-add-payment]").forEach(button=>{
+    button.onclick=async()=>{
+     const id=button.dataset.addPayment;
+     const amount=Number($("membership-amount-"+id).value);
+     const paidAt=$("membership-date-"+id).value;
+
+     if(!Number.isInteger(amount)||amount<500){
+      msg("Uplata mora biti najmanje 500 RSD.");
+      return;
+     }
+
+     if(!paidAt){
+      msg("Izaberite datum uplate.");
+      return;
+     }
+
+     const {error}=await db.from("membership_payments").insert({
+      athlete_id:id,
+      amount:amount,
+      paid_at:paidAt,
+      recorded_by:user.id
+     });
+
+     if(error)msg(error.message);
+     else{
+      msg("Uplata je uspešno evidentirana.");
+      await render();
+     }
+    };
+   });
+
+   return;
+  }
+
+  const {data:membership,error:mError}=await db
+   .from("athlete_memberships").select("*")
+   .eq("athlete_id",user.id).maybeSingle();
+
+  const {data:payments,error:pError}=await db
+   .from("membership_payments").select("*")
+   .eq("athlete_id",user.id)
+   .order("paid_at",{ascending:false});
+
+  if(mError||pError){
+   v.innerHTML=`<div class="card">${err(mError||pError)}</div>`;
+   return;
+  }
+
+  const paid=(payments||[]).reduce(
+   (sum,x)=>sum+Number(x.amount||0),0
+  );
+  const due=membership?monthsDue(membership.start_month)*500:0;
+
+  v.innerHTML=`
+   <div class="card">
+    <h2>Moja članarina</h2>
+    <p>Mesečna članarina: <b>500 RSD</b></p>
+
+    ${membership?`
+     <p>Početak članstva:
+      <b>${esc(membership.start_month)}</b>
+     </p>
+     <p>Ukupno zaduženje: <b>${money(due)}</b></p>
+     <p>Ukupno uplaćeno: <b>${money(paid)}</b></p>
+     <p><b>${balanceText(paid,due)}</b></p>
+    `:`
+     <p class="muted">
+      Početak članstva još nije evidentiran.
+      Obratite se treneru.
+     </p>
+    `}
+
+    <h3>Istorija uplata</h3>
+    ${(payments||[]).map(x=>`
+     <div class="item">
+      Datum: ${esc(x.paid_at)}
+      <br>
+      Iznos: <b>${money(x.amount)}</b>
+     </div>
+    `).join("")||'<p class="muted">Još nema evidentiranih uplata.</p>'}
+   </div>`;
+
   return;
  }
 
