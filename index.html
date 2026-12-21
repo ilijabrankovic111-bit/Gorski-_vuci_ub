@@ -252,6 +252,9 @@ async function render(){
    .eq("athlete_id",user.id)
    .order("marked_at",{ascending:false});
 
+  const {data:details,error:detailsError}=await db.from("athlete_details")
+   .select("*").eq("id",user.id).maybeSingle();
+
   const workoutNames={};
   if(attendance&&attendance.length){
    const ids=[...new Set(attendance.map(a=>a.workout_id))];
@@ -261,12 +264,62 @@ async function render(){
   }
 
   const statusText={prisutan:"Prisutan",odsutan:"Odsutan",opravdano:"Opravdano odsutan"};
+
   v.innerHTML=`
   <div class="card">
    <h2>Moj profil</h2>
    <p><strong>${esc(profile.full_name||"")}</strong></p>
    <p class="muted">Uloga: ${profile.role==="admin"?"trener / administrator":"takmičar"} · Nalog: ${esc(user.email)}</p>
-   <h3>Moji treninzi i rezultati</h3>
+  </div>
+
+  <div class="card">
+   <h2>Moji podaci i klupska oprema</h2>
+   ${detailsError?err(detailsError):""}
+
+   <label for="shoeSize">Broj obuće</label>
+   <input id="shoeSize" type="number" min="1" max="60" value="${esc(details?.shoe_size||"")}" placeholder="Npr. 43">
+
+   <label for="jerseySize">Veličina dresa</label>
+   <select id="jerseySize">
+    <option value="">Izaberite veličinu</option>
+    ${["XS","S","M","L","XL","XXL","XXXL"].map(x=>`<option value="${x}" ${details?.jersey_size===x?"selected":""}>${x}</option>`).join("")}
+   </select>
+
+   <label for="shortsSize">Veličina šortsa</label>
+   <select id="shortsSize">
+    <option value="">Izaberite veličinu</option>
+    ${["XS","S","M","L","XL","XXL","XXXL"].map(x=>`<option value="${x}" ${details?.shorts_size===x?"selected":""}>${x}</option>`).join("")}
+   </select>
+
+   <label for="tracksuitSize">Veličina trenerke</label>
+   <select id="tracksuitSize">
+    <option value="">Izaberite veličinu</option>
+    ${["XS","S","M","L","XL","XXL","XXXL"].map(x=>`<option value="${x}" ${details?.tracksuit_size===x?"selected":""}>${x}</option>`).join("")}
+   </select>
+
+   <label for="heightCm">Visina (cm)</label>
+   <input id="heightCm" type="number" min="100" max="250" value="${esc(details?.height_cm??"")}" placeholder="Npr. 186">
+
+   <label for="bodyWeight">Telesna masa (kg)</label>
+   <input id="bodyWeight" type="number" min="30" max="250" step="0.1" value="${esc(details?.body_weight_kg??"")}" placeholder="Npr. 90">
+
+   <label for="birthDate">Datum rođenja</label>
+   <input id="birthDate" type="date" value="${esc(details?.date_of_birth||"")}">
+
+   <label for="phoneNumber">Kontakt telefon</label>
+   <input id="phoneNumber" type="tel" value="${esc(details?.phone||"")}" placeholder="Broj telefona">
+
+   <label for="emergencyContact">Kontakt za hitne slučajeve</label>
+   <input id="emergencyContact" value="${esc(details?.emergency_contact||"")}" placeholder="Ime i broj telefona">
+
+   <label for="athleteNotes">Napomene</label>
+   <textarea id="athleteNotes" rows="3" placeholder="Dodatne informacije...">${esc(details?.notes||"")}</textarea>
+
+   <button id="saveAthleteDetails">Sačuvaj podatke</button>
+  </div>
+
+  <div class="card">
+   <h2>Moji treninzi i rezultati</h2>
    ${logError?err(logError):(logs||[]).map(x=>`
     <div class="item">${esc(x.entry_text)}
      <div class="muted">${x.created_at?new Date(x.created_at).toLocaleDateString("sr-RS"):""}</div>
@@ -276,6 +329,7 @@ async function render(){
    <textarea id="logText" rows="3" placeholder="Vežbe, serije, ponavljanja, opterećenje..."></textarea>
    <button id="addLog">Sačuvaj unos</button>
   </div>
+
   <div class="card">
    <h2>Moje prisustvo</h2>
    ${attError?err(attError):(attendance||[]).map(a=>{
@@ -287,6 +341,28 @@ async function render(){
     </div>`;
    }).join("")||'<p class="muted">Još nema evidentiranog prisustva.</p>'}
   </div>`;
+
+  $("saveAthleteDetails").onclick=async()=>{
+   const payload={
+    id:user.id,
+    shoe_size:$("shoeSize").value||null,
+    jersey_size:$("jerseySize").value||null,
+    shorts_size:$("shortsSize").value||null,
+    tracksuit_size:$("tracksuitSize").value||null,
+    height_cm:$("heightCm").value?Number($("heightCm").value):null,
+    body_weight_kg:$("bodyWeight").value?Number($("bodyWeight").value):null,
+    date_of_birth:$("birthDate").value||null,
+    phone:$("phoneNumber").value.trim()||null,
+    emergency_contact:$("emergencyContact").value.trim()||null,
+    notes:$("athleteNotes").value.trim()||null,
+    updated_at:new Date().toISOString()
+   };
+
+   const {error}=await db.from("athlete_details").upsert(payload);
+
+   if(error)msg(error.message);
+   else msg("Podaci o takmičaru su sačuvani.");
+  };
 
   $("addLog").onclick=async()=>{
    const t=$("logText").value.trim();
@@ -519,7 +595,7 @@ init();
 
 if("serviceWorker" in navigator){
  window.addEventListener("load",()=>{
-  navigator.serviceWorker.register("/sw.js")
+  navigator.serviceWorker.register("/Gorski-_vuci_ub/sw.js")
    .catch(error=>console.error("PWA greška:",error));
  });
 }
