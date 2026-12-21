@@ -1,10 +1,12 @@
 
-const CACHE_NAME = "gorski-vuci-v3";
+const CACHE_NAME = "gorski-vuci-v4";
+
+const BASE_PATH = "/Gorski-_vuci_ub/";
 
 const FILES_TO_CACHE = [
-  "/",
-  "/index.html",
-  "/manifest.webmanifest"
+  BASE_PATH,
+  BASE_PATH + "index.html",
+  BASE_PATH + "manifest.webmanifest"
 ];
 
 self.addEventListener("install", event => {
