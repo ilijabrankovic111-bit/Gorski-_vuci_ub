@@ -99,6 +99,8 @@ function err(e){
 }
 
 async function init(){
+alert("JAVASCRIPT RADI");
+
  if(!window.supabase||!window.supabase.createClient){
   show("login");
   msg("Biblioteka za prijavu nije učitana. Proverite internet.");
@@ -584,5 +586,4 @@ async function renderGallery(v){
   v.querySelectorAll(".deletePhoto").forEach(b=>{
    b.onclick=async()=>{
     if(!confirm("Obrisati fotografiju?"))return;
-    const {error}=await db.storage.from("Galerija").remove([b.dataset.name]);
-    if(er
+    const {error}=await db.storage.from("Galerija").remove([
