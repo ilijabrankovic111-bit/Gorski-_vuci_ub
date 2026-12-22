@@ -111,7 +111,6 @@ function err(e){
  return `<p class="muted">Greška: ${esc(e?.message||e||"Nepoznata greška")}</p>`;
 }
 
-
 async function init(){
  if(!window.supabase||!window.supabase.createClient){
   show("login");
@@ -123,65 +122,81 @@ async function init(){
 
  let passwordRecoveryMode=false;
 
+ function showPasswordForm(){
+  passwordRecoveryMode=true;
+  show("app");
+  $("nav").innerHTML="";
+  $("view").innerHTML=`
+   <div class="card">
+    <h2>Postavljanje nove lozinke</h2>
+    <p>Unesite novu lozinku za svoj nalog.</p>
+
+    <label>Nova lozinka</label>
+    <input id="newPassword" type="password" placeholder="Nova lozinka">
+
+    <label>Ponovite novu lozinku</label>
+    <input id="confirmPassword" type="password" placeholder="Ponovite novu lozinku">
+
+    <button id="saveNewPassword">Sačuvaj lozinku</button>
+    <p id="passwordMessage"></p>
+   </div>
+  `;
+
+  $("saveNewPassword").onclick=async()=>{
+   const password=$("newPassword").value;
+   const confirm=$("confirmPassword").value;
+
+   if(password.length<6){
+    $("passwordMessage").textContent="Lozinka mora imati najmanje 6 karaktera.";
+    return;
+   }
+
+   if(password!==confirm){
+    $("passwordMessage").textContent="Lozinke se ne poklapaju.";
+    return;
+   }
+
+   $("saveNewPassword").disabled=true;
+   $("passwordMessage").textContent="Čuvanje lozinke...";
+
+   const {error}=await db.auth.updateUser({password});
+
+   if(error){
+    $("passwordMessage").textContent=error.message;
+    $("saveNewPassword").disabled=false;
+   }else{
+    await db.auth.signOut();
+    passwordRecoveryMode=false;
+    show("login");
+    msg("Lozinka je uspešno promenjena. Sada se prijavite novom lozinkom.");
+   }
+  };
+ }
+
+ const url=new URL(window.location.href);
+ const code=url.searchParams.get("code");
+
+ if(code){
+  const {error}=await db.auth.exchangeCodeForSession(code);
+
+  if(error){
+   show("login");
+   msg("Link za promenu lozinke nije važeći ili je istekao. Zatražite novi link.");
+   return;
+  }
+
+  window.history.replaceState({},document.title,url.pathname);
+  showPasswordForm();
+  return;
+ }
+
  db.auth.onAuthStateChange(async(event,session)=>{
 
   if(event==="PASSWORD_RECOVERY"){
-alert("PASSWORD_RECOVERY JE AKTIVIRAN");
-   passwordRecoveryMode=true;
-   user=session.user;
-
-   show("app");
-   $("nav").innerHTML="";
-   $("view").innerHTML=`
-    <div class="card">
-     <h2>Postavljanje nove lozinke</h2>
-     <p>Unesite novu lozinku za svoj nalog.</p>
-
-     <label>Nova lozinka</label>
-     <input id="newPassword" type="password"
-      placeholder="Nova lozinka">
-
-     <label>Ponovite novu lozinku</label>
-     <input id="confirmPassword" type="password"
-      placeholder="Ponovite novu lozinku">
-
-     <button id="saveNewPassword">Sačuvaj lozinku</button>
-     <p id="passwordMessage"></p>
-    </div>
-   `;
-
-   $("saveNewPassword").onclick=async()=>{
-    const password=$("newPassword").value;
-    const confirm=$("confirmPassword").value;
-
-    if(password.length<6){
-     $("passwordMessage").textContent=
-      "Lozinka mora imati najmanje 6 karaktera.";
-     return;
-    }
-
-    if(password!==confirm){
-     $("passwordMessage").textContent=
-      "Lozinke se ne poklapaju.";
-     return;
-    }
-
-    $("saveNewPassword").disabled=true;
-    $("passwordMessage").textContent="Čuvanje lozinke...";
-
-    const {error}=await db.auth.updateUser({password});
-
-    if(error){
-     $("passwordMessage").textContent=error.message;
-     $("saveNewPassword").disabled=false;
-    }else{
-     await db.auth.signOut();
-     passwordRecoveryMode=false;
-     show("login");
-     msg("Lozinka je uspešno promenjena. Sada se prijavite novom lozinkom.");
-    }
-   };
-
+   if(session){
+    user=session.user;
+    showPasswordForm();
+   }
    return;
   }
 
@@ -212,6 +227,7 @@ alert("PASSWORD_RECOVERY JE AKTIVIRAN");
   show("login");
  }
 }
+
 
 $("signIn").onclick=async()=>{
 console.log("DUGME ZA PRIJAVU JE AKTIVIRANO");
