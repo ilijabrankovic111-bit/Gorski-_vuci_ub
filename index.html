@@ -178,6 +178,7 @@ async function init(){
 }
 
 $("signIn").onclick=async()=>{
+console.log("DUGME ZA PRIJAVU JE AKTIVIRANO");
  clearMsg();
  if(!db){msg("Sistem još nije učitan. Osvežite stranicu.");return;}
  const {error}=await db.auth.signInWithPassword({
@@ -1191,15 +1192,7 @@ if(active==="pregled"){
  }
 
 if(active==="tim680"){
-  const {data,error}=await db.rpc("get_team_680_data");
 
-  if(error){
-    v.innerHTML=`<div class="card">${err(error)}</div>`;
-    return;
-  }
-
-  const team=data||{};
-  const members=team.members||[];
 
   let adminHTML="";
 
