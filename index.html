@@ -126,6 +126,7 @@ async function init(){
  db.auth.onAuthStateChange(async(event,session)=>{
 
   if(event==="PASSWORD_RECOVERY"){
+alert("PASSWORD_RECOVERY JE AKTIVIRAN");
    passwordRecoveryMode=true;
    user=session.user;
 
