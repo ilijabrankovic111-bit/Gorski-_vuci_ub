@@ -40,9 +40,6 @@ button:disabled{opacity:.5;cursor:wait}
 </style>
 </head>
 <body>
- <script>
-alert("TEST STRANICE RADI");
- </script>
 <script>
 alert("TEST STRANICE RADI");
 </script>
@@ -1206,13 +1203,22 @@ if(active==="pregled"){
   await renderAttendance(v);
   return;
  }
-
 if(active==="tim680"){
 
+  const {data,error}=await db.rpc("get_team_680_data");
+
+  if(error){
+    v.innerHTML=`<div class="card">${err(error)}</div>`;
+    return;
+  }
+
+  const team=data||{};
+  const members=team.members||[];
 
   let adminHTML="";
 
   if(profile.role==="admin"){
+
     const {data:allMembers,error:mError}=await db
       .from("profiles")
       .select("id,full_name,role")
@@ -1287,6 +1293,7 @@ if(active==="tim680"){
   `;
 
   if(profile.role==="admin"){
+
     $("addTeam680").onclick=async()=>{
       const athleteId=$("team680Select").value;
 
@@ -1336,44 +1343,9 @@ if(active==="tim680"){
   return;
 }
 
-  const {data,error}=await db.rpc("get_team_680_data");
-
-  if(error){
-    v.innerHTML=`<div class="card">${err(error)}</div>`;
-    return;
-  }
-
-  const team=data||{};
-  const members=team.members||[];
-
-  v.innerHTML=`
-    <div class="card">
-      <h2>Tim 680 kg</h2>
-      <p>Takmičari i trenutna telesna težina</p>
-      <h3>Ukupno: ${Number(team.total_weight||0).toFixed(1)} kg</h3>
-      <p>${Number(team.over_limit||0)>0
-        ? "Preko limita: "+Number(team.over_limit).toFixed(1)+" kg"
-        : "Do limita nedostaje: "+Number(team.remaining||0).toFixed(1)+" kg"
-      }</p>
-      ${Number(team.missing_weight_count||0)>0
-        ? `<p>Nedostaje težina za ${team.missing_weight_count} takmičara.</p>`
-        : ""
-      }
-      ${members.length
-        ? members.map(m=>`
-          <div class="card">
-            <strong>${esc(m.position)}. ${esc(m.full_name)}</strong>
-            <p>${m.body_weight===null?"Težina nije uneta":Number(m.body_weight).toFixed(1)+" kg"}</p>
-          </div>
-        `).join("")
-        : "<p>Tim još nije formiran.</p>"
-      }
-    </div>
-  `;
-  return;
+v.innerHTML='<div class="card">Ova stranica nije dostupna za vaš nalog.</div>';
 }
- v.innerHTML='<div class="card">Ova stranica nije dostupna za vaš nalog.</div>';
-}
+
 
 async function renderGallery(v){
  const {data:files,error}=await db.storage
