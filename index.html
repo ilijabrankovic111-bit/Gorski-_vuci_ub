@@ -1189,7 +1189,144 @@ if(active==="pregled"){
   await renderAttendance(v);
   return;
  }
+
 if(active==="tim680"){
+  const {data,error}=await db.rpc("get_team_680_data");
+
+  if(error){
+    v.innerHTML=`<div class="card">${err(error)}</div>`;
+    return;
+  }
+
+  const team=data||{};
+  const members=team.members||[];
+
+  let adminHTML="";
+
+  if(profile.role==="admin"){
+    const {data:allMembers,error:mError}=await db
+      .from("profiles")
+      .select("id,full_name,role")
+      .in("role",["athlete","admin"])
+      .order("full_name");
+
+    if(mError){
+      v.innerHTML=`<div class="card">${err(mError)}</div>`;
+      return;
+    }
+
+    const currentIds=members.map(m=>m.athlete_id);
+
+    const available=(allMembers||[]).filter(m=>
+      !currentIds.includes(m.id)
+    );
+
+    adminHTML=`
+      <div class="card">
+        <h3>Upravljanje sastavom ekipe</h3>
+        <label for="team680Select">Izaberi člana kluba</label>
+        <select id="team680Select">
+          <option value="">Izaberi takmičara</option>
+          ${available.map(m=>`
+            <option value="${esc(m.id)}">
+              ${esc(m.full_name||"Bez imena")}
+            </option>
+          `).join("")}
+        </select>
+        <button id="addTeam680">Dodaj u tim</button>
+      </div>
+    `;
+  }
+
+  v.innerHTML=`
+    <div class="card">
+      <h2>Tim 680 kg</h2>
+      <p>Takmičari i trenutna telesna težina</p>
+
+      <h3>Ukupno: ${Number(team.total_weight||0).toFixed(1)} kg</h3>
+
+      <p>${Number(team.over_limit||0)>0
+        ? "Preko limita: "+Number(team.over_limit).toFixed(1)+" kg"
+        : "Do limita nedostaje: "+Number(team.remaining||0).toFixed(1)+" kg"
+      }</p>
+
+      ${Number(team.missing_weight_count||0)>0
+        ? `<p>Nedostaje težina za ${team.missing_weight_count} takmičara.</p>`
+        : ""
+      }
+
+      ${members.length
+        ? members.map(m=>`
+          <div class="item">
+            <strong>${esc(m.position)}. ${esc(m.full_name)}</strong>
+            <p>${m.body_weight===null
+              ? "Težina nije uneta"
+              : Number(m.body_weight).toFixed(1)+" kg"
+            }</p>
+            ${profile.role==="admin"?`
+              <button class="removeTeam680 secondary"
+                data-id="${esc(m.athlete_id)}">
+                Ukloni iz tima
+              </button>
+            `:""}
+          </div>
+        `).join("")
+        : "<p>Tim još nije formiran.</p>"
+      }
+    </div>
+    ${adminHTML}
+  `;
+
+  if(profile.role==="admin"){
+    $("addTeam680").onclick=async()=>{
+      const athleteId=$("team680Select").value;
+
+      if(!athleteId){
+        msg("Izaberite takmičara.");
+        return;
+      }
+
+      const nextPosition=members.reduce(
+        (max,m)=>Math.max(max,Number(m.position)||0),0
+      )+1;
+
+      const {error}=await db.from("team_680_members").insert({
+        athlete_id:athleteId,
+        position:nextPosition,
+        is_active:true
+      });
+
+      if(error){
+        msg(error.message);
+        return;
+      }
+
+      msg("Takmičar je dodat u tim.");
+      await render();
+    };
+
+    v.querySelectorAll(".removeTeam680").forEach(b=>{
+      b.onclick=async()=>{
+        if(!confirm("Ukloniti takmičara iz tima?"))return;
+
+        const {error}=await db.from("team_680_members")
+          .delete()
+          .eq("athlete_id",b.dataset.id);
+
+        if(error){
+          msg(error.message);
+          return;
+        }
+
+        msg("Takmičar je uklonjen iz tima.");
+        await render();
+      };
+    });
+  }
+
+  return;
+}
+
   const {data,error}=await db.rpc("get_team_680_data");
 
   if(error){
