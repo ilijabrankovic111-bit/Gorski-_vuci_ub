@@ -74,6 +74,16 @@ button:disabled{opacity:.5;cursor:wait}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+window.addEventListener("error", function(e) {
+ alert(
+  "JAVASCRIPT GREŠKA: " +
+  (e.message || "Nepoznata greška") +
+  " | Linija: " +
+  (e.lineno || "?")
+ );
+});
+</script>
+<script>
 const $=id=>document.getElementById(id);
 let db=null,user=null,profile=null,active="pregled";
 
