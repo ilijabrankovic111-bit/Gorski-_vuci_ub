@@ -228,8 +228,9 @@ function renderNav(){
   ["raspored","Raspored"],
   ["moj","Moj profil"],
   ["dolazak","Dolazak"],
-  ["napredak","Napredak"],
-  ["clanarina","Članarina"],
+["napredak","Napredak"],
+["statistika","Klupska statistika"],
+["clanarina","Članarina"],
   ["galerija","Galerija"]
 ];
  if(profile&&profile.role==="admin"){
@@ -727,6 +728,65 @@ if(active==="pregled"){
    if(error)msg(error.message);
    else{msg("Unos je sačuvan.");await render();}
   };
+  return;
+ }
+
+ if(active==="statistika"){
+  const {data,error}=await db.rpc("get_club_statistics");
+
+  if(error){
+   v.innerHTML=`<div class="card">${err(error)}</div>`;
+   return;
+  }
+
+  const s=data||{};
+
+  const money=n=>Number(n||0).toLocaleString("sr-RS")+" RSD";
+
+  v.innerHTML=`
+   <div class="card">
+    <h2>Klupska statistika</h2>
+    <p class="muted">GORSKI VUCI UB · Sezona 2027.</p>
+
+    <div class="grid">
+     <div class="stat">
+      <span class="muted">Broj članova</span>
+      <strong>${s.members??0}</strong>
+     </div>
+
+     <div class="stat">
+      <span class="muted">Održani treninzi</span>
+      <strong>${s.trainings??0}</strong>
+     </div>
+
+     <div class="stat">
+      <span class="muted">Prosečno prisustvo</span>
+      <strong>${s.attendance_percent??0}%</strong>
+     </div>
+
+     <div class="stat">
+      <span class="muted">Ukupno naplaćene članarine</span>
+      <strong>${money(s.total_paid)}</strong>
+     </div>
+
+     <div class="stat">
+      <span class="muted">Izmirena članarina</span>
+      <strong>${s.paid_members??0}</strong>
+     </div>
+
+     <div class="stat">
+      <span class="muted">Neizmirena članarina</span>
+      <strong>${s.unpaid_members??0}</strong>
+     </div>
+    </div>
+
+    <p class="muted">
+     Članovi bez evidentiranog početka članstva:
+     ${s.without_membership_start??0}
+    </p>
+   </div>
+  `;
+
   return;
  }
 
