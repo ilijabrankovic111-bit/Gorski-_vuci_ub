@@ -118,9 +118,15 @@ async function init(){
   return;
  }
 
- db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+ const url=new URL(window.location.href);
 
- let passwordRecoveryMode=false;
+ let passwordRecoveryMode=
+  url.search.includes("type=recovery") ||
+  url.search.includes("type=invite") ||
+  url.hash.includes("type=recovery") ||
+  url.hash.includes("type=invite");
+
+ db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 
  function showPasswordForm(){
   passwordRecoveryMode=true;
@@ -173,7 +179,6 @@ async function init(){
   };
  }
 
- const url=new URL(window.location.href);
  const code=url.searchParams.get("code");
 
  if(code){
@@ -192,11 +197,9 @@ async function init(){
 
  db.auth.onAuthStateChange(async(event,session)=>{
 
-  if(event==="PASSWORD_RECOVERY"){
-   if(session){
-    user=session.user;
-    showPasswordForm();
-   }
+  if((event==="PASSWORD_RECOVERY" || passwordRecoveryMode) && session){
+   user=session.user;
+   showPasswordForm();
    return;
   }
 
@@ -220,10 +223,13 @@ async function init(){
   return;
  }
 
- if(data.session&&!passwordRecoveryMode){
+ if(data.session && passwordRecoveryMode){
+  user=data.session.user;
+  showPasswordForm();
+ }else if(data.session){
   user=data.session.user;
   await loadProfile();
- }else if(!passwordRecoveryMode){
+ }else{
   show("login");
  }
 }
