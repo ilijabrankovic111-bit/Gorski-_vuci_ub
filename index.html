@@ -671,6 +671,9 @@ if(active==="pregled"){
   const {data:details,error:detailsError}=await db.from("athlete_details")
    .select("*").eq("id",user.id).maybeSingle();
 
+  const photoUrl=db.storage.from("Profile-photos")
+   .getPublicUrl(user.id+"/profile").data.publicUrl;
+
   const workoutNames={};
   if(attendance&&attendance.length){
    const ids=[...new Set(attendance.map(a=>a.workout_id))];
@@ -684,7 +687,18 @@ if(active==="pregled"){
   v.innerHTML=`
   <div class="card">
    <h2>Moj profil</h2>
-   <p><strong>${esc(profile.full_name||"")}</strong></p>
+
+   <div style="text-align:center;margin:15px 0;">
+    <img src="${esc(photoUrl)}?v=${Date.now()}"
+     alt="Profilna fotografija"
+     onerror="this.style.display='none'"
+     style="width:150px;height:150px;object-fit:cover;border-radius:50%;border:3px solid #315b8a;">
+   </div>
+
+   <p style="text-align:center;">
+    <strong>${esc(profile.full_name||"")}</strong>
+   </p>
+
    <p class="muted">Uloga: ${profile.role==="admin"?"trener / administrator":"takmičar"} · Nalog: ${esc(user.email)}</p>
   </div>
 
