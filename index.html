@@ -1098,7 +1098,8 @@ if(active==="pregled"){
   return;
  }
 
- if(active==="clanovi"&&profile.role==="admin"){
+
+if(active==="clanovi"&&profile.role==="admin"){
   const {data:members,error}=await db.from("profiles")
    .select("id,full_name,role,created_at")
    .eq("role","athlete")
@@ -1135,6 +1136,10 @@ if(active==="pregled"){
      <div class="item">
       <h3>${esc(p.full_name||"Bez imena")}</h3>
       <div class="muted">Takmičar</div>
+
+      <label>Ime i prezime</label>
+      <input id="name-${p.id}" type="text"
+       value="${esc(p.full_name||"")}">
 
       <label>Broj obuće</label>
       <input id="shoe-${p.id}" type="text" value="${esc(d.shoe_size||"")}">
@@ -1175,6 +1180,21 @@ if(active==="pregled"){
   v.querySelectorAll("[data-save-details]").forEach(button=>{
    button.onclick=async()=>{
     const id=button.dataset.saveDetails;
+    const fullName=$("name-"+id).value.trim();
+
+    if(!fullName){
+     msg("Unesite ime i prezime takmičara.");
+     return;
+    }
+
+    const {error:nameError}=await db.from("profiles")
+     .update({full_name:fullName})
+     .eq("id",id);
+
+    if(nameError){
+     msg("Greška pri čuvanju imena: "+nameError.message);
+     return;
+    }
 
     const payload={
      id:id,
@@ -1196,7 +1216,8 @@ if(active==="pregled"){
     if(error){
      msg(error.message);
     }else{
-     msg("Podaci takmičara su sačuvani.");
+     msg("Ime i podaci takmičara su sačuvani.");
+     await render();
     }
    };
   });
