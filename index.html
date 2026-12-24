@@ -287,19 +287,22 @@ function renderNav(){
   ["raspored","Raspored"],
   ["moj","Moj profil"],
   ["dolazak","Dolazak"],
-["napredak","Napredak"],
-["statistika","Klupska statistika"],
-["tim680","Tim 680 kg"],
-["clanarina","Članarina"],
+  ["napredak","Napredak"],
+  ["statistika","Klupska statistika"],
+  ["tim680","Tim 680 kg"],
+  ["clanarina","Članarina"],
   ["galerija","Galerija"]
-];
+ ];
+
  if(profile&&profile.role==="admin"){
   items.push(
    ["clanovi","Članovi"],
    ["unos","Novi trening"],
-   ["prisustvo","Prisustvo"]
+   ["prisustvo","Prisustvo"],
+   ["testiranje","Testiranje"]
   );
  }
+
  $("nav").innerHTML=items.map(([k,v])=>
   `<button class="navbtn ${active===k?'active':''}" data-tab="${k}">${v}</button>`
  ).join("");
@@ -317,6 +320,192 @@ async function render(){
  clearMsg();
  const v=$("view");
  v.innerHTML='<div class="card">Učitavanje…</div>';
+
+ if(active==="testiranje"&&profile.role==="admin"){
+
+  const fields=[
+   ["body_weight","Telesna masa (kg)"],
+   ["grip_right","Dinamometar – desna ruka (kgf)"],
+   ["grip_left","Dinamometar – leva ruka (kgf)"],
+   ["dead_hang","Dead Hang (sekunde)"],
+   ["standing_jump","Skok u dalj (cm)"],
+   ["sprint_30m","Sprint 30 m (sekunde)"],
+   ["run_5min","Trčanje 5 min (metri)"],
+   ["wall_sit","Wall Sit (sekunde)"],
+   ["plank","Plank (sekunde)"],
+   ["rope_hold","Statičko potezanje (sekunde)"],
+   ["trainer_load","Sprava – opterećenje (kg)"],
+   ["trainer_hold","Sprava – zadržavanje (sekunde)"]
+  ];
+
+  const {data:sessions,error:sError}=await db
+   .from("test_sessions")
+   .select("id,title,test_date")
+   .order("test_date",{ascending:false});
+
+  if(sError){
+   v.innerHTML=`<div class="card">${err(sError)}</div>`;
+   return;
+  }
+
+  const {data:members,error:mError}=await db
+   .from("profiles")
+   .select("id,full_name,role")
+   .in("role",["athlete","admin"])
+   .order("full_name");
+
+  if(mError){
+   v.innerHTML=`<div class="card">${err(mError)}</div>`;
+   return;
+  }
+
+  const selectedSession=(sessions||[])[0];
+
+  v.innerHTML=`
+   <div class="card">
+    <h2>Testiranje fizičke spremnosti</h2>
+    <p class="muted">GORSKI VUCI UB – kategorija 680 kg</p>
+
+    <h3>Novo testiranje</h3>
+    <label>Naziv testiranja</label>
+    <input id="testTitle" value="Testiranje fizičke spremnosti">
+
+    <label>Datum testiranja</label>
+    <input id="testDate" type="date" value="${new Date().toISOString().slice(0,10)}">
+
+    <button id="createTestSession">Kreiraj testiranje</button>
+
+    <hr>
+
+    <h3>Postojeća testiranja</h3>
+    <select id="testSession">
+     <option value="">Izaberi testiranje</option>
+     ${(sessions||[]).map(s=>`
+      <option value="${s.id}" ${selectedSession&&selectedSession.id===s.id?"selected":""}>
+       ${esc(s.title)} – ${esc(s.test_date)}
+      </option>
+     `).join("")}
+    </select>
+
+    <div id="testAthletes"></div>
+   </div>`;
+
+  $("createTestSession").onclick=async()=>{
+   const title=$("testTitle").value.trim();
+   const testDate=$("testDate").value;
+
+   if(!title||!testDate){
+    msg("Unesi naziv i datum testiranja.");
+    return;
+   }
+
+   const {error}=await db.from("test_sessions").insert({
+    title:title,
+    test_date:testDate,
+    created_by:user.id
+   });
+
+   if(error){
+    msg(error.message);
+    return;
+   }
+
+   msg("Testiranje je uspešno kreirano.");
+   await render();
+  };
+
+  async function loadTestResults(sessionId){
+   const area=$("testAthletes");
+
+   if(!sessionId){
+    area.innerHTML="";
+    return;
+   }
+
+   const {data:results,error}=await db
+    .from("test_results")
+    .select("*")
+    .eq("session_id",sessionId);
+
+   if(error){
+    area.innerHTML=`<p>${err(error)}</p>`;
+    return;
+   }
+
+   const saved=Object.fromEntries(
+    (results||[]).map(r=>[r.athlete_id,r])
+   );
+
+   area.innerHTML=(members||[]).map(member=>{
+    const result=saved[member.id]||{};
+
+    return `
+     <div class="item">
+      <h3>${esc(member.full_name||"Bez imena")}</h3>
+
+      ${fields.map(([key,label])=>`
+       <label>${label}</label>
+       <input
+        type="number"
+        step="any"
+        id="test_${member.id}_${key}"
+        data-test-field="${key}"
+        value="${result[key]??""}"
+        placeholder="Unesi rezultat">
+      `).join("")}
+
+      <label>Napomena trenera</label>
+      <textarea id="test_${member.id}_notes">${esc(result.notes||"")}</textarea>
+
+      <button data-save-test="${member.id}">
+       Sačuvaj rezultate
+      </button>
+     </div>
+    `;
+   }).join("");
+
+   area.querySelectorAll("[data-save-test]").forEach(button=>{
+    button.onclick=async()=>{
+     const athleteId=button.dataset.saveTest;
+     const data={
+      session_id:sessionId,
+      athlete_id:athleteId,
+      notes:$(`test_${athleteId}_notes`).value.trim()
+     };
+
+     fields.forEach(([key])=>{
+      const value=$(`test_${athleteId}_${key}`).value;
+      data[key]=value===""?null:Number(value);
+     });
+
+     button.disabled=true;
+
+     const {error}=await db.from("test_results").upsert(
+      data,
+      {onConflict:"session_id,athlete_id"}
+     );
+
+     button.disabled=false;
+
+     if(error){
+      msg(error.message);
+     }else{
+      msg("Rezultati su sačuvani.");
+     }
+    };
+   });
+  }
+
+  $("testSession").onchange=async()=>{
+   await loadTestResults($("testSession").value);
+  };
+
+  if(selectedSession){
+   await loadTestResults(selectedSession.id);
+  }
+
+  return;
+ }
 
  if(active==="dolazak"){
   const {data:workouts,error:wError}=await db.from("workouts")
