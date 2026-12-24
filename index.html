@@ -439,6 +439,28 @@ async function render(){
    area.innerHTML=(members||[]).map(member=>{
     const result=saved[member.id]||{};
 
+    const right=Number(result.grip_right);
+    const left=Number(result.grip_left);
+    const weight=Number(result.body_weight);
+
+    const hasRight=result.grip_right!==null &&
+     result.grip_right!==undefined && result.grip_right!=="";
+
+    const hasLeft=result.grip_left!==null &&
+     result.grip_left!==undefined && result.grip_left!=="";
+
+    const hasWeight=result.body_weight!==null &&
+     result.body_weight!==undefined && result.body_weight!=="";
+
+    const best=hasRight&&hasLeft?Math.max(right,left):
+     hasRight?right:hasLeft?left:null;
+
+    const relative=best!==null&&hasWeight&&weight>0?
+     (best/weight).toFixed(2):null;
+
+    const asymmetry=hasRight&&hasLeft&&Math.max(right,left)>0?
+     (Math.abs(right-left)/Math.max(right,left)*100).toFixed(1):null;
+
     return `
      <div class="item">
       <h3>${esc(member.full_name||"Bez imena")}</h3>
@@ -454,6 +476,13 @@ async function render(){
         placeholder="Unesi rezultat">
       `).join("")}
 
+      <div class="card">
+       <h3>Automatska analiza stiska</h3>
+       <p><strong>Najbolji stisak:</strong> ${best!==null?best.toFixed(1)+" kgf":"Nije uneto"}</p>
+       <p><strong>Relativna snaga:</strong> ${relative!==null?relative+" kgf/kg":"Nije dostupno"}</p>
+       <p><strong>Razlika između ruku:</strong> ${asymmetry!==null?asymmetry+"%":"Nije dostupno"}</p>
+      </div>
+
       <label>Napomena trenera</label>
       <textarea id="test_${member.id}_notes">${esc(result.notes||"")}</textarea>
 
@@ -467,6 +496,7 @@ async function render(){
    area.querySelectorAll("[data-save-test]").forEach(button=>{
     button.onclick=async()=>{
      const athleteId=button.dataset.saveTest;
+
      const data={
       session_id:sessionId,
       athlete_id:athleteId,
