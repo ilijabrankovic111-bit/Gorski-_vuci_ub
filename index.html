@@ -1705,6 +1705,187 @@ if(active==="tim680"){
   return;
 }
 
+if(active==="istorija"){
+
+ const isAdmin=profile.role==="admin";
+ let members=[];
+
+ if(isAdmin){
+  const {data,error}=await db.from("profiles")
+   .select("id,full_name")
+   .in("role",["athlete","admin"])
+   .order("full_name");
+
+  if(error){
+   v.innerHTML=`<div class="card">${err(error)}</div>`;
+   return;
+  }
+
+  members=data||[];
+ }else{
+  members=[{
+   id:user.id,
+   full_name:profile.full_name||"Moji rezultati"
+  }];
+ }
+
+ if(!members.length){
+  v.innerHTML='<div class="card">Nema registrovanih takmičara.</div>';
+  return;
+ }
+
+ v.innerHTML=`
+ <div class="card">
+  <h2>Istorija testiranja</h2>
+  ${isAdmin?`
+   <label for="historyAthlete">Izaberi takmičara</label>
+   <select id="historyAthlete">
+    ${members.map(m=>`
+     <option value="${esc(m.id)}">${esc(m.full_name||"Bez imena")}</option>
+    `).join("")}
+   </select>
+  `:""}
+  <div id="historyResults"></div>
+ </div>`;
+
+ async function loadHistory(athleteId){
+
+  const area=$("historyResults");
+  area.innerHTML="<p>Učitavanje rezultata...</p>";
+
+  const {data:results,error}=await db.from("test_results")
+   .select("*")
+   .eq("athlete_id",athleteId)
+   .order("created_at",{ascending:true});
+
+  if(error){
+   area.innerHTML=`<p>${err(error)}</p>`;
+   return;
+  }
+
+  if(!results||!results.length){
+   area.innerHTML="<p>Još nema sačuvanih rezultata testiranja.</p>";
+   return;
+  }
+
+  const sessionIds=[...new Set(results.map(r=>r.session_id))];
+
+  const {data:sessions,error:sError}=await db.from("test_sessions")
+   .select("id,title,test_date")
+   .in("id",sessionIds);
+
+  if(sError){
+   area.innerHTML=`<p>${err(sError)}</p>`;
+   return;
+  }
+
+  const sessionMap=Object.fromEntries(
+   (sessions||[]).map(s=>[s.id,s])
+  );
+
+  const metrics=[
+   ["body_weight","Telesna masa","kg"],
+   ["grip_right","Stisak desne ruke","kgf"],
+   ["grip_left","Stisak leve ruke","kgf"],
+   ["dead_hang","Dead Hang","sek"],
+   ["standing_jump","Skok u dalj","cm"],
+   ["sprint_30m","Sprint 30 m","sek"],
+   ["run_5min","Trčanje 5 min","m"],
+   ["wall_sit","Wall Sit","sek"],
+   ["plank","Plank","sek"],
+   ["rope_hold","Statičko potezanje","sek"],
+   ["trainer_load","Sprava – opterećenje","kg"],
+   ["trainer_hold","Sprava – zadržavanje","sek"]
+  ];
+
+  const ordered=[...results].sort((a,b)=>{
+   const da=sessionMap[a.session_id]?.test_date||a.created_at;
+   const dbDate=sessionMap[b.session_id]?.test_date||b.created_at;
+   return new Date(da)-new Date(dbDate);
+  });
+
+  const first=ordered[0];
+  const last=ordered[ordered.length-1];
+
+  const comparison=metrics.map(([key,label,unit])=>{
+   const a=Number(first[key]);
+   const b=Number(last[key]);
+
+   if(first[key]===null||first[key]===""||
+      last[key]===null||last[key]===""||
+      !Number.isFinite(a)||!Number.isFinite(b)){
+    return "";
+   }
+
+   let change="";
+   if(key!=="body_weight"&&key!=="trainer_load"&&a!==0){
+    const percent=key==="sprint_30m"
+     ?((a-b)/a)*100
+     :((b-a)/a)*100;
+
+    change=`${percent>0?"+":""}${percent.toFixed(1)}%`;
+   }
+
+   return `
+    <tr>
+     <td>${label}</td>
+     <td>${a} ${unit}</td>
+     <td>${b} ${unit}</td>
+     <td>${change||"—"}</td>
+    </tr>
+   `;
+  }).filter(Boolean).join("");
+
+  const historyCards=[...ordered].reverse().map(r=>{
+   const session=sessionMap[r.session_id]||{};
+   const date=session.test_date||"Datum nije unet";
+
+   return `
+    <div class="item">
+     <h3>${esc(session.title||"Testiranje")}</h3>
+     <p class="muted">${esc(date)}</p>
+     ${metrics.map(([key,label,unit])=>
+      r[key]!==null&&r[key]!==""?
+      `<p><strong>${label}:</strong> ${esc(String(r[key]))} ${unit}</p>`:""
+     ).join("")}
+     ${r.notes?`<p><strong>Napomena:</strong> ${esc(r.notes)}</p>`:""}
+    </div>
+   `;
+  }).join("");
+
+  area.innerHTML=`
+   <h3>Poređenje prvog i poslednjeg testiranja</h3>
+   <p class="muted">Ukupno testiranja: ${ordered.length}</p>
+   <div style="overflow-x:auto">
+    <table>
+     <thead>
+      <tr>
+       <th>Test</th>
+       <th>Prvi rezultat</th>
+       <th>Poslednji rezultat</th>
+       <th>Promena</th>
+      </tr>
+     </thead>
+     <tbody>${comparison}</tbody>
+    </table>
+   </div>
+   <h3>Sva testiranja</h3>
+   ${historyCards}
+  `;
+ }
+
+ if(isAdmin){
+  $("historyAthlete").onchange=()=>{
+   loadHistory($("historyAthlete").value);
+  };
+  await loadHistory(members[0].id);
+ }else{
+  await loadHistory(user.id);
+ }
+
+ return;
+}
+
 v.innerHTML='<div class="card">Ova stranica nije dostupna za vaš nalog.</div>';
 }
 
