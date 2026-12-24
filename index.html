@@ -281,6 +281,7 @@ async function loadProfile(){
  await render();
 }
 
+
 function renderNav(){
  const items=[
   ["pregled","Pregled"],
@@ -291,7 +292,8 @@ function renderNav(){
   ["statistika","Klupska statistika"],
   ["tim680","Tim 680 kg"],
   ["clanarina","Članarina"],
-  ["galerija","Galerija"]
+  ["galerija","Galerija"],
+  ["istorija","Istorija testiranja"]
  ];
 
  if(profile&&profile.role==="admin"){
@@ -315,6 +317,7 @@ function renderNav(){
   };
  });
 }
+
 
 async function render(){
  clearMsg();
