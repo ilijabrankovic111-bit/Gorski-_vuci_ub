@@ -380,6 +380,31 @@ td,th {
  border-color:#8b7540 !important;
 }
 
+/* Ikone u navigaciji */
+.navbtn {
+ display:inline-flex;
+ align-items:center;
+ gap:7px;
+}
+
+.nav-icon {
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ font-size:17px;
+ line-height:1;
+}
+
+.navbtn.active .nav-icon {
+ transform:scale(1.08);
+}
+
+@media(max-width:700px){
+ .nav-icon {
+  font-size:18px;
+ }
+}
+
 </style>
 </head>
 <body>
@@ -630,36 +655,44 @@ async function loadProfile(){
 
 function renderNav(){
  const items=[
-  ["pregled","Pregled"],
-  ["raspored","Raspored"],
-  ["moj","Moj profil"],
-  ["dolazak","Dolazak"],
-  ["napredak","Napredak"],
-  ["statistika","Klupska statistika"],
-  ["tim680","Tim 680 kg"],
-  ["clanarina","Članarina"],
-  ["galerija","Galerija"],
-  ["istorija","Istorija testiranja"]
+  ["pregled","Pregled","🏠"],
+  ["raspored","Raspored","📅"],
+  ["moj","Moj profil","👤"],
+  ["dolazak","Dolazak","✅"],
+  ["napredak","Napredak","📈"],
+  ["statistika","Klupska statistika","📊"],
+  ["tim680","Tim 680 kg","💪"],
+  ["clanarina","Članarina","💳"],
+  ["galerija","Galerija","📸"],
+  ["istorija","Istorija testiranja","📋"]
  ];
 
  if(profile&&profile.role==="admin"){
   items.push(
-   ["clanovi","Članovi"],
-   ["unos","Novi trening"],
-   ["prisustvo","Prisustvo"],
-   ["testiranje","Testiranje"]
+   ["clanovi","Članovi","👥"],
+   ["unos","Novi trening","➕"],
+   ["prisustvo","Prisustvo","📝"],
+   ["testiranje","Testiranje","🏋️"]
   );
  }
 
- const buttons=items.map(([k,v])=>
-  `<button class="navbtn ${active===k?'active':''}" data-tab="${k}">${v}</button>`
+ const buttons=items.map(([k,v,icon])=>
+  `<button class="navbtn ${active===k?'active':''}" data-tab="${k}">
+   <span class="nav-icon">${icon}</span> ${v}
+  </button>`
  ).join("");
- const options=items.map(([k,v])=>
-  `<option value="${k}" ${active===k?'selected':''}>${v}</option>`
+
+ const options=items.map(([k,v,icon])=>
+  `<option value="${k}" ${active===k?'selected':''}>${icon} ${v}</option>`
  ).join("");
- $("nav").innerHTML=`<div class="desktop-nav">${buttons}</div>
-  <div class="mobile-nav-wrap"><div class="mobile-nav-label">Navigacija</div>
-   <select class="mobile-nav-select" id="mobileNav" aria-label="Izaberi deo aplikacije">${options}</select>
+
+ $("nav").innerHTML=`
+  <div class="desktop-nav">${buttons}</div>
+  <div class="mobile-nav-wrap">
+   <div class="mobile-nav-label">Navigacija</div>
+   <select class="mobile-nav-select" id="mobileNav" aria-label="Izaberi deo aplikacije">
+    ${options}
+   </select>
   </div>`;
 
  const changeTab=async key=>{
@@ -667,12 +700,17 @@ function renderNav(){
   renderNav();
   await render();
  };
+
  $("nav").querySelectorAll(".navbtn").forEach(b=>{
   b.onclick=()=>changeTab(b.dataset.tab);
  });
+
  const mobileNav=$("mobileNav");
- if(mobileNav)mobileNav.onchange=()=>changeTab(mobileNav.value);
+ if(mobileNav){
+  mobileNav.onchange=()=>changeTab(mobileNav.value);
+ }
 }
+
 
 
 async function render(){
