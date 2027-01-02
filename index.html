@@ -6,6 +6,147 @@
 <meta name="theme-color" content="#173d32">
 <title>GORSKI VUCI UB – Trening</title>
 <link rel="manifest" href="manifest.webmanifest">
+
+/* =================================
+   GORSKI VUCI UB – MODERNI DIZAJN
+   ================================= */
+
+:root {
+  --green: #123b2e;
+  --green2: #1d6248;
+  --green3: #2d805d;
+  --bg: #171b1a;
+  --surface: #222927;
+  --line: #35423c;
+  --muted: #a4b1aa;
+  --ink: #f2f3ef;
+  --soft: #29362f;
+  --gold: #d7b66a;
+  --shadow: 0 10px 30px rgba(0,0,0,.22);
+}
+
+body {
+  background: var(--bg) !important;
+  color: var(--ink) !important;
+}
+
+header {
+  background: linear-gradient(135deg, #102b22, #1d4936) !important;
+  border-bottom: 3px solid var(--gold);
+  box-shadow: 0 8px 25px rgba(0,0,0,.25);
+  padding: 22px 18px !important;
+}
+
+.brand-mark {
+  background: linear-gradient(145deg, #d7b66a, #a98742) !important;
+  color: #17251e !important;
+  border: 2px solid rgba(255,255,255,.35);
+  box-shadow: 0 4px 14px rgba(0,0,0,.25);
+}
+
+.brand-copy h1 {
+  color: #fff !important;
+  letter-spacing: 1.5px;
+  font-weight: 900;
+}
+
+.brand-copy p {
+  color: #d6e3da !important;
+}
+
+.card {
+  background: var(--surface) !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--shadow);
+  padding: 20px !important;
+}
+
+.item {
+  background: #29332f !important;
+  color: var(--ink) !important;
+  border: 1px solid #3b4942 !important;
+  border-radius: 12px !important;
+  padding: 15px !important;
+  margin-bottom: 12px;
+}
+
+h1, h2, h3, h4, strong {
+  color: var(--ink);
+}
+
+p, label {
+  color: #d5ded8;
+}
+
+.muted {
+  color: var(--muted) !important;
+}
+
+button {
+  background: linear-gradient(135deg, #246348, #174631) !important;
+  color: #fff !important;
+  border: 1px solid #397957 !important;
+  border-radius: 10px !important;
+  padding: 11px 17px !important;
+  font-weight: 700 !important;
+  transition: .2s ease;
+}
+
+button:hover {
+  filter: brightness(1.15);
+  transform: translateY(-1px);
+}
+
+button.secondary {
+  background: #343e39 !important;
+  border-color: #58645d !important;
+  color: #e8ece9 !important;
+}
+
+input, select, textarea {
+  background: #171e1b !important;
+  color: #f2f3ef !important;
+  border: 1px solid #46564d !important;
+  border-radius: 9px !important;
+  padding: 11px !important;
+}
+
+input:focus, select:focus, textarea:focus {
+  outline: 2px solid var(--gold);
+  border-color: var(--gold) !important;
+}
+
+table {
+  color: var(--ink) !important;
+  border-collapse: collapse;
+}
+
+th {
+  background: #294637 !important;
+  color: var(--gold) !important;
+}
+
+td, th {
+  border-color: var(--line) !important;
+  padding: 10px !important;
+}
+
+.photo {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  object-fit: cover;
+}
+
+a {
+  color: var(--gold);
+}
+
+::selection {
+  background: var(--gold);
+  color: #17251e;
+}
 <style>
 :root{
  --green:#123b2e;
