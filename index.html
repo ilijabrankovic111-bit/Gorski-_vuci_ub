@@ -197,6 +197,36 @@ table{max-width:100%}
  .row button{padding:9px 11px}
  h2{font-size:18px}
 }
+
+/* Početna tabla – sportski dashboard */
+.dashboard-hero{
+ display:flex;align-items:center;justify-content:space-between;gap:18px;
+ padding:24px 25px;margin-bottom:16px;border-radius:18px;color:#fff;
+ background:linear-gradient(115deg,#123b2e,#236447);
+ border:1px solid rgba(215,182,106,.45);overflow:hidden;position:relative;
+}
+.dashboard-hero:after{content:"";position:absolute;width:210px;height:210px;border:1px solid rgba(255,255,255,.10);border-radius:50%;right:45px;top:-145px;box-shadow:0 0 0 25px rgba(255,255,255,.025),0 0 0 52px rgba(255,255,255,.02)}
+.dashboard-hero>div{position:relative;z-index:1}
+.dashboard-hero h2{color:#fff;font-size:clamp(22px,4vw,29px);margin:7px 0 2px}
+.dashboard-hero p{color:#d7e7dc;margin:0}
+.dashboard-kicker{font-size:10px;letter-spacing:1.25px;font-weight:850;color:#9abda7}
+.dashboard-emblem{width:65px;height:65px;flex:0 0 65px;display:grid;place-items:center;border:2px solid #d7b66a;border-radius:18px 18px 18px 5px;color:#f0d99f;font-weight:950;font-size:21px;letter-spacing:-1px;background:rgba(255,255,255,.07)}
+.dashboard-stats{margin-bottom:16px}
+.dashboard-stats .stat small{display:block;color:#718078;font-size:11px;margin-top:5px}
+.section-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.section-heading h2{margin:3px 0 0}
+.quick-link-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.quick-link{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;background:#f0f6f1;color:#204a35;border:1px solid #dce9df;padding:13px;border-radius:12px}
+.quick-link:hover{background:#e3efe6;color:#173d2d}
+.quick-link span{font-size:21px;line-height:1;color:#4b8062}
+@media(max-width:600px){
+ .dashboard-hero{padding:19px 17px}
+ .dashboard-emblem{width:52px;height:52px;flex-basis:52px;font-size:17px}
+ .quick-link-grid{grid-template-columns:1fr}
+ .quick-link{padding:12px 14px}
+ .section-heading{align-items:flex-start;flex-direction:column}
+}
+
 </style>
 </head>
 <body>
@@ -1012,25 +1042,66 @@ async function render(){
   return;
  }
 if(active==="pregled"){
-  const {data:ws,error}=await db.from("workouts")
-   .select("id,title,workout_date,status")
-   .order("workout_date",{ascending:false}).limit(8);
+  const [{data:ws,error:workoutError,count:workoutCount},
+         {data:logs,error:logError,count:logCount}] = await Promise.all([
+   db.from("workouts")
+    .select("id,title,workout_date,status",{count:"exact"})
+    .order("workout_date",{ascending:false}).limit(5),
+   db.from("training_logs")
+    .select("id",{count:"exact",head:true})
+    .eq("athlete_id",user.id)
+  ]);
+
+  const latest=(ws||[])[0];
+  const roleLabel=profile.role==="admin"?"Trener / administrator":"Takmičar";
+  const quickLinks=profile.role==="admin"
+   ? [["unos","＋ Novi trening"],["prisustvo","Evidencija prisustva"],["testiranje","Novo testiranje"]]
+   : [["raspored","Pogledaj raspored"],["dolazak","Prijavi dolazak"],["napredak","Moj napredak"]];
 
   v.innerHTML=`
-  <div class="grid">
-   <div class="stat"><span class="muted">Sezona</span><strong>2027.</strong></div>
-   <div class="stat"><span class="muted">Kategorija</span><strong>680 kg</strong></div>
-   <div class="stat"><span class="muted">Uloga</span><strong>${profile.role==="admin"?"Trener":"Član"}</strong></div>
+  <section class="dashboard-hero">
+   <div>
+    <span class="dashboard-kicker">KLUPSKI PREGLED · SEZONA 2027</span>
+    <h2>Dobro došli, ${esc((profile.full_name||"člane kluba").split(" ")[0])}!</h2>
+    <p>Snaga. Disciplina. Zajedništvo.</p>
+   </div>
+   <div class="dashboard-emblem" aria-hidden="true">GV</div>
+  </section>
+  <div class="grid dashboard-stats">
+   <div class="stat"><span class="muted">Sezona</span><strong>2027.</strong><small>Takmičarska godina</small></div>
+   <div class="stat"><span class="muted">Kategorija</span><strong>680 kg</strong><small>Tug of War</small></div>
+   <div class="stat"><span class="muted">Planirani treninzi</span><strong>${workoutError?"—":(workoutCount??(ws||[]).length)}</strong><small>Ukupno u rasporedu</small></div>
+   <div class="stat"><span class="muted">${profile.role==="admin"?"Nalog":"Moji zapisi"}</span><strong>${profile.role==="admin"?"ADMIN":(logError?"—":(logCount??0))}</strong><small>${esc(roleLabel)}</small></div>
+  </div>
+  <div class="card dashboard-actions">
+   <div class="section-heading"><div><span class="dashboard-kicker">BRZI PRISTUP</span><h2>Šta želiš da uradiš?</h2></div></div>
+   <div class="quick-link-grid">
+    ${quickLinks.map(([key,label])=>`<button class="quick-link" data-quick="${key}">${label}<span aria-hidden="true">›</span></button>`).join("")}
+   </div>
   </div>
   <div class="card">
-   <h2>Najnoviji treninzi</h2>
-   ${error?err(error):(ws||[]).map(w=>`
+   <div class="section-heading"><div><span class="dashboard-kicker">AKTIVNOST KLUBA</span><h2>Najnoviji treninzi</h2></div><span class="tag">GORSKI VUCI UB</span></div>
+   ${workoutError?err(workoutError):(ws||[]).map(w=>`
     <div class="item">
-     <div class="row"><strong>${esc(w.title)}</strong><span class="tag">${esc(w.status||"")}</span></div>
-     <div class="muted">${esc(w.workout_date||"")}</div>
+     <div class="row"><strong>${esc(w.title)}</strong><span class="tag">${esc(w.status||"Planiran")}</span></div>
+     <div class="muted">${esc(w.workout_date||"Datum nije unet")}</div>
     </div>
    `).join("")||'<p class="muted">Još nema unetih treninga.</p>'}
+   <button class="secondary" id="allWorkouts">Pogledaj ceo raspored</button>
   </div>`;
+
+  v.querySelectorAll("[data-quick]").forEach(b=>{
+   b.onclick=async()=>{
+    active=b.dataset.quick;
+    renderNav();
+    await render();
+   };
+  });
+  $("allWorkouts").onclick=async()=>{
+   active="raspored";
+   renderNav();
+   await render();
+  };
   return;
  }
 
