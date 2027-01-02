@@ -405,6 +405,343 @@ td,th {
  }
 }
 
+/* =================================
+   GORSKI VUCI UB - NOVI PREGLED
+   ================================= */
+
+.dashboard-hero-modern {
+  position: relative;
+  overflow: hidden;
+  min-height: 205px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 30px;
+  border: 1px solid #39795a;
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 85% 40%, #246442 0%, transparent 42%),
+    linear-gradient(115deg, #071b14 0%, #103d2b 60%, #071b14 100%);
+  box-shadow: 0 10px 30px rgba(0,0,0,.25);
+}
+
+.dashboard-hero-content {
+  position: relative;
+  z-index: 2;
+}
+
+.dashboard-hero-modern .dashboard-kicker {
+  color: #66d99a;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.dashboard-hero-modern h2 {
+  margin: 12px 0 5px;
+  font-size: clamp(28px,5vw,43px);
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #fff;
+}
+
+.dashboard-hero-modern h2 span {
+  color: #62d995;
+}
+
+.dashboard-season {
+  display: inline-block;
+  margin: 5px 0;
+  padding: 5px 14px;
+  background: #d8ad3f;
+  color: #17251e;
+  font-size: 19px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  border-radius: 4px;
+}
+
+.dashboard-discipline {
+  margin: 8px 0;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.dashboard-motto {
+  margin: 13px 0 0;
+  color: #d5e8dc;
+  font-style: italic;
+  font-weight: 600;
+}
+
+.dashboard-emblem-modern {
+  width: 125px;
+  height: 125px;
+  min-width: 125px;
+  border: 3px solid #d8ad3f;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(145deg,#164d35,#071b14);
+  box-shadow: 0 0 25px rgba(76,207,132,.2);
+  color: #fff;
+}
+
+.dashboard-emblem-modern span {
+  font-size: 43px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.dashboard-emblem-modern small {
+  margin-top: 5px;
+  color: #e2bd59;
+  font-weight: 900;
+  letter-spacing: 4px;
+}
+
+.dashboard-hero-bottom {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  padding: 9px 18px;
+  background: rgba(0,0,0,.25);
+  border-top: 1px solid rgba(255,255,255,.1);
+  color: #b5d7c1;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.dashboard-stats-modern {
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.dashboard-stat-modern {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+  border: 1px solid #365d49;
+  border-radius: 14px;
+  background: linear-gradient(145deg,#1d2b24,#101b16);
+  padding: 17px;
+}
+
+.dashboard-stat-icon {
+  font-size: 31px;
+  min-width: 38px;
+  text-align: center;
+}
+
+.dashboard-stat-modern strong {
+  display: block;
+  margin: 3px 0;
+  font-size: 25px;
+  color: #fff;
+}
+
+.dashboard-stat-modern small {
+  color: #a9bcb0;
+}
+
+.dashboard-card-modern {
+  margin-top: 16px;
+  border: 1px solid #365d49;
+  border-radius: 15px;
+  background: linear-gradient(145deg,#1b2922,#101915);
+}
+
+.dashboard-card-modern .section-heading {
+  margin-bottom: 17px;
+}
+
+.dashboard-card-modern .section-heading h2 {
+  margin: 5px 0 0;
+}
+
+.dashboard-section-symbol {
+  font-size: 25px;
+}
+
+.quick-link-grid-modern {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 12px;
+}
+
+.quick-link-modern {
+  min-height: 70px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  padding: 13px;
+  border: 1px solid #39a66b;
+  border-radius: 12px;
+  background: linear-gradient(135deg,#17633e,#0b3826);
+  color: #fff;
+  font-weight: 800;
+  text-align: left;
+  transition: .2s ease;
+}
+
+.quick-link-modern:active {
+  transform: scale(.97);
+}
+
+.quick-link-icon {
+  font-size: 23px;
+  color: #83e7a9;
+}
+
+.quick-link-arrow {
+  font-size: 25px;
+  color: #8ee8ac;
+}
+
+.dashboard-training-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.dashboard-training-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 5px;
+  border-bottom: 1px solid rgba(255,255,255,.09);
+}
+
+.dashboard-training-dot {
+  width: 10px;
+  height: 10px;
+  min-width: 10px;
+  border-radius: 50%;
+  background: #55d58b;
+  box-shadow: 0 0 9px rgba(85,213,139,.4);
+}
+
+.dashboard-training-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dashboard-training-info strong {
+  color: #fff;
+}
+
+.dashboard-training-info span {
+  color: #aabbb0;
+  font-size: 12px;
+}
+
+.dashboard-training-status {
+  white-space: nowrap;
+}
+
+.dashboard-schedule-button {
+  width: 100%;
+  margin-top: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 10px;
+  font-weight: 800;
+}
+
+.dashboard-footer {
+  margin: 20px 0 5px;
+  padding: 17px 5px;
+  border-top: 1px solid #315a43;
+  color: #9db9a7;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.dashboard-footer span {
+  color: #d8ad3f;
+  padding: 0 5px;
+}
+
+@media(max-width:650px) {
+  .dashboard-hero-modern {
+    min-height: 190px;
+    padding: 22px 16px 38px;
+  }
+
+  .dashboard-emblem-modern {
+    width: 75px;
+    height: 75px;
+    min-width: 75px;
+  }
+
+  .dashboard-emblem-modern span {
+    font-size: 28px;
+  }
+
+  .dashboard-hero-modern h2 {
+    font-size: 26px;
+  }
+
+  .dashboard-season {
+    font-size: 15px;
+  }
+
+  .dashboard-discipline {
+    font-size: 14px;
+  }
+
+  .dashboard-motto {
+    font-size: 12px;
+  }
+
+  .dashboard-stat-modern {
+    padding: 12px 9px;
+    gap: 7px;
+  }
+
+  .dashboard-stat-icon {
+    font-size: 23px;
+    min-width: 27px;
+  }
+
+  .dashboard-stat-modern strong {
+    font-size: 20px;
+  }
+
+  .dashboard-stat-modern small {
+    font-size: 10px;
+  }
+
+  .quick-link-grid-modern {
+    grid-template-columns: 1fr;
+  }
+
+  .quick-link-modern {
+    min-height: 56px;
+  }
+
+  .dashboard-footer {
+    font-size: 9px;
+    letter-spacing: 1px;
+  }
+}
+
 </style>
 </head>
 <body>
@@ -1257,6 +1594,7 @@ async function render(){
   return;
  }
 
+
 if(active==="pregled"){
   const [{data:ws,error:workoutError,count:workoutCount},
          {data:logs,error:logError,count:logCount}] = await Promise.all([
@@ -1268,43 +1606,137 @@ if(active==="pregled"){
     .eq("athlete_id",user.id)
   ]);
 
-  const latest=(ws||[])[0];
-  const roleLabel=profile.role==="admin"?"Trener / administrator":"Takmičar";
+  const roleLabel=profile.role==="admin"
+   ?"Trener / administrator":"Takmičar";
+
   const quickLinks=profile.role==="admin"
-   ? [["unos","＋ Novi trening"],["prisustvo","Evidencija prisustva"],["testiranje","Novo testiranje"]]
-   : [["raspored","Pogledaj raspored"],["dolazak","Prijavi dolazak"],["napredak","Moj napredak"]];
+   ?[
+     ["unos","＋","Novi trening"],
+     ["prisustvo","✓","Evidencija prisustva"],
+     ["testiranje","▤","Novo testiranje"]
+    ]
+   :[
+     ["raspored","▦","Pogledaj raspored"],
+     ["dolazak","✓","Prijavi dolazak"],
+     ["napredak","↗","Moj napredak"]
+    ];
+
+  const trainingList=(ws||[]).slice(0,3);
 
   v.innerHTML=`
-  <section class="dashboard-hero">
-   <div>
-    <span class="dashboard-kicker">KLUPSKI PREGLED · SEZONA 2027</span>
-    <h2>Dobro došli, ${esc((profile.full_name||"člane kluba").split(" ")[0])}!</h2>
-    <p>Snaga. Disciplina. Zajedništvo.</p>
+  <section class="dashboard-hero dashboard-hero-modern">
+   <div class="dashboard-hero-content">
+    <span class="dashboard-kicker">SPORTSKO UDRUŽENJE SPORTOVA SNAGE</span>
+    <h2>GORSKI VUCI <span>UB</span></h2>
+    <div class="dashboard-season">SEZONA 2027</div>
+    <p class="dashboard-discipline">TUG OF WAR · 680 kg</p>
+    <p class="dashboard-motto">Snaga. Disciplina. Zajedništvo.</p>
    </div>
-   <div class="dashboard-emblem" aria-hidden="true">GV</div>
+   <div class="dashboard-emblem dashboard-emblem-modern" aria-hidden="true">
+    <span>GV</span>
+    <small>UB</small>
+   </div>
+   <div class="dashboard-hero-bottom">
+    <span>ZAJEDNO SMO JAČI</span>
+    <span>EST. UB</span>
+   </div>
   </section>
-  <div class="grid dashboard-stats">
-   <div class="stat"><span class="muted">Sezona</span><strong>2027.</strong><small>Takmičarska godina</small></div>
-   <div class="stat"><span class="muted">Kategorija</span><strong>680 kg</strong><small>Tug of War</small></div>
-   <div class="stat"><span class="muted">Planirani treninzi</span><strong>${workoutError?"—":(workoutCount??(ws||[]).length)}</strong><small>Ukupno u rasporedu</small></div>
-   <div class="stat"><span class="muted">${profile.role==="admin"?"Nalog":"Moji zapisi"}</span><strong>${profile.role==="admin"?"ADMIN":(logError?"—":(logCount??0))}</strong><small>${esc(roleLabel)}</small></div>
+
+  <div class="grid dashboard-stats dashboard-stats-modern">
+
+   <div class="stat dashboard-stat-modern">
+    <div class="dashboard-stat-icon">🏆</div>
+    <div>
+     <span class="muted">Sezona</span>
+     <strong>2027.</strong>
+     <small>Takmičarska godina</small>
+    </div>
+   </div>
+
+   <div class="stat dashboard-stat-modern">
+    <div class="dashboard-stat-icon">💪</div>
+    <div>
+     <span class="muted">Kategorija</span>
+     <strong>680 kg</strong>
+     <small>Tug of War</small>
+    </div>
+   </div>
+
+   <div class="stat dashboard-stat-modern">
+    <div class="dashboard-stat-icon">📅</div>
+    <div>
+     <span class="muted">Planirani treninzi</span>
+     <strong>${workoutError?"—":(workoutCount??(ws||[]).length)}</strong>
+     <small>Ukupno u rasporedu</small>
+    </div>
+   </div>
+
+   <div class="stat dashboard-stat-modern">
+    <div class="dashboard-stat-icon">👥</div>
+    <div>
+     <span class="muted">${profile.role==="admin"?"Nalog":"Moji zapisi"}</span>
+     <strong>${profile.role==="admin"?"ADMIN":(logError?"—":(logCount??0))}</strong>
+     <small>${esc(roleLabel)}</small>
+    </div>
+   </div>
+
   </div>
-  <div class="card dashboard-actions">
-   <div class="section-heading"><div><span class="dashboard-kicker">BRZI PRISTUP</span><h2>Šta želiš da uradiš?</h2></div></div>
-   <div class="quick-link-grid">
-    ${quickLinks.map(([key,label])=>`<button class="quick-link" data-quick="${key}">${label}<span aria-hidden="true">›</span></button>`).join("")}
+
+  <div class="card dashboard-actions dashboard-card-modern">
+   <div class="section-heading">
+    <div>
+     <span class="dashboard-kicker">BRZI PRISTUP</span>
+     <h2>Šta želiš da uradiš?</h2>
+    </div>
+    <span class="dashboard-section-symbol">⚡</span>
+   </div>
+
+   <div class="quick-link-grid quick-link-grid-modern">
+    ${quickLinks.map(([key,icon,label])=>`
+     <button class="quick-link quick-link-modern" data-quick="${key}">
+      <span class="quick-link-icon">${icon}</span>
+      <span>${label}</span>
+      <span class="quick-link-arrow">›</span>
+     </button>
+    `).join("")}
    </div>
   </div>
-  <div class="card">
-   <div class="section-heading"><div><span class="dashboard-kicker">AKTIVNOST KLUBA</span><h2>Najnoviji treninzi</h2></div><span class="tag">GORSKI VUCI UB</span></div>
-   ${workoutError?err(workoutError):(ws||[]).map(w=>`
-    <div class="item">
-     <div class="row"><strong>${esc(w.title)}</strong><span class="tag">${esc(w.status||"Planiran")}</span></div>
-     <div class="muted">${esc(w.workout_date||"Datum nije unet")}</div>
+
+  <div class="card dashboard-card-modern dashboard-activity">
+   <div class="section-heading">
+    <div>
+     <span class="dashboard-kicker">AKTIVNOST KLUBA</span>
+     <h2>Najnoviji treninzi</h2>
     </div>
-   `).join("")||'<p class="muted">Još nema unetih treninga.</p>'}
-   <button class="secondary" id="allWorkouts">Pogledaj ceo raspored</button>
-  </div>`;
+    <span class="dashboard-section-symbol">📋</span>
+   </div>
+
+   <div class="dashboard-training-list">
+    ${workoutError
+     ?err(workoutError)
+     :trainingList.map(w=>`
+      <div class="item dashboard-training-item">
+       <div class="dashboard-training-dot"></div>
+       <div class="dashboard-training-info">
+        <strong>${esc(w.title)}</strong>
+        <span>${esc(w.workout_date||"Datum nije unet")}</span>
+       </div>
+       <span class="tag dashboard-training-status">
+        ${esc(w.status||"Planiran")}
+       </span>
+      </div>
+     `).join("")||'<p class="muted">Još nema unetih treninga.</p>'}
+   </div>
+
+   <button class="secondary dashboard-schedule-button" id="allWorkouts">
+    <span>▤</span> Pogledaj ceo raspored <span>›</span>
+   </button>
+  </div>
+
+  <div class="dashboard-footer">
+   GORSKI VUCI UB <span>•</span> TUG OF WAR <span>•</span> 680 kg
+  </div>
+  `;
 
   v.querySelectorAll("[data-quick]").forEach(b=>{
    b.onclick=async()=>{
@@ -1313,13 +1745,15 @@ if(active==="pregled"){
     await render();
    };
   });
+
   $("allWorkouts").onclick=async()=>{
    active="raspored";
    renderNav();
    await render();
   };
+
   return;
- }
+}
 
  if(active==="raspored"){
   const {data,error}=await db.from("workouts")
