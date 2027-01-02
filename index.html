@@ -227,6 +227,11 @@ table{max-width:100%}
  .section-heading{align-items:flex-start;flex-direction:column}
 }
 
+
+.progress-chart{padding:14px 0;border-bottom:1px solid #e8eee9}
+.progress-chart:last-child{border-bottom:0}
+.progress-svg{display:block;width:100%;height:auto;margin-top:8px;overflow:visible}
+
 </style>
 </head>
 <body>
@@ -911,136 +916,161 @@ async function render(){
   return;
  } 
  if(active==="napredak"){
-  const {data:metrics,error}=await db.from("athlete_metrics")
-   .select("id,athlete_id,body_weight,grip_strength,strength_result,endurance_result,notes,created_at")
-   .order("created_at",{ascending:false});
+  let members=[];
+  if(profile.role==="admin"){
+   const {data,error}=await db.from("profiles")
+    .select("id,full_name").in("role",["athlete","admin"]).order("full_name");
+   if(error){v.innerHTML=`<div class="card">${err(error)}</div>`;return;}
+   members=data||[];
+  }else{
+   members=[{id:user.id,full_name:profile.full_name||"Moji rezultati"}];
+  }
 
-  if(error){
-   v.innerHTML=`<div class="card">${err(error)}</div>`;
+  if(!members.length){
+   v.innerHTML='<div class="card">Nema registrovanih takmičara.</div>';
    return;
   }
 
-  let members=[];
-
-  if(profile.role==="admin"){
-   const {data,error:mError}=await db.from("profiles")
-    .select("id,full_name")
-    .in("role",["athlete","admin"]);
-
-   if(mError){
-    v.innerHTML=`<div class="card">${err(mError)}</div>`;
-    return;
-   }
-
-   members=data||[];
-  }else{
-   members=[{
-    id:user.id,
-    full_name:profile.full_name
-   }];
-  }
-
-  const names=Object.fromEntries(
-   members.map(m=>[m.id,m.full_name||"Bez imena"])
-  );
+  const metricDefs=[
+   ["body_weight","Telesna masa","kg"],
+   ["grip_right","Stisak desne ruke","kgf"],
+   ["grip_left","Stisak leve ruke","kgf"],
+   ["dead_hang","Dead Hang","sek"],
+   ["standing_jump","Skok u dalj","cm"],
+   ["sprint_30m","Sprint 30 m","sek"],
+   ["run_5min","Trčanje 5 min","m"],
+   ["wall_sit","Wall Sit","sek"],
+   ["plank","Plank","sek"],
+   ["rope_hold","Statičko potezanje","sek"],
+   ["trainer_load","Sprava – opterećenje","kg"],
+   ["trainer_hold","Sprava – zadržavanje","sek"]
+  ];
 
   v.innerHTML=`
    ${profile.role==="admin"?`
-    <div class="card">
-     <h2>Unos rezultata</h2>
-     <p class="muted">Unesite nove rezultate takmičara.</p>
-
-     <label for="metricAthlete">Takmičar</label>
-     <select id="metricAthlete">
-      <option value="">Izaberite takmičara</option>
-      ${members.map(m=>`
-       <option value="${esc(m.id)}">${esc(m.full_name||"Bez imena")}</option>
-      `).join("")}
-     </select>
-
-     <label for="metricWeight">Telesna masa (kg)</label>
-     <input id="metricWeight" type="number" min="30" max="250" step="0.1" placeholder="Npr. 90">
-
-     <label for="metricGrip">Snaga stiska (kg)</label>
-     <input id="metricGrip" type="number" min="0" max="300" step="0.1" placeholder="Rezultat dinamometra">
-
-     <label for="metricStrength">Test snage</label>
-     <input id="metricStrength" placeholder="Npr. čučanj 180 kg">
-
-     <label for="metricEndurance">Izdržljivost</label>
-     <input id="metricEndurance" placeholder="Npr. 60 sekundi">
-
-     <label for="metricNotes">Napomena</label>
-     <textarea id="metricNotes" rows="3" placeholder="Dodatne informacije..."></textarea>
-
-     <button id="saveMetric">Sačuvaj rezultat</button>
-    </div>
-   `:""}
-
    <div class="card">
+    <span class="dashboard-kicker">PREGLED TRENERA</span>
     <h2>Napredak takmičara</h2>
-    <p class="muted">Istorija rezultata i praćenje fizičke spreme.</p>
+    <label for="progressAthlete">Izaberi takmičara</label>
+    <select id="progressAthlete">
+     ${members.map(m=>`<option value="${esc(m.id)}">${esc(m.full_name||"Bez imena")}</option>`).join("")}
+    </select>
+   </div>`:`<div class="card"><span class="dashboard-kicker">MOJ SPORTSki PROFIL</span><h2>Moj napredak</h2><p class="muted">Praćenje rezultata kroz klupska testiranja.</p></div>`}
+   <div id="progressSummary" class="grid dashboard-stats"></div>
+   <div class="card">
+    <span class="dashboard-kicker">GRAFIČKI PRIKAZ</span>
+    <h2>Razvoj rezultata</h2>
+    <div id="progressCharts"><p class="muted">Učitavanje rezultata...</p></div>
+   </div>
+   <div class="card">
+    <h2>Istorija testiranja</h2>
+    <div id="progressHistory"></div>
+   </div>
+   ${profile.role==="admin"?`
+   <div class="card">
+    <h2>Dodatni unos rezultata</h2>
+    <p class="muted">Unos dopunskih merenja koja nisu deo standardnog testiranja.</p>
+    <label>Telesna masa (kg)</label><input id="metricWeight" type="number" step="0.1" placeholder="Npr. 90">
+    <label>Snaga stiska (kg)</label><input id="metricGrip" type="number" step="0.1" placeholder="Npr. 63">
+    <label>Test snage</label><input id="metricStrength" placeholder="Npr. čučanj 180 kg">
+    <label>Izdržljivost</label><input id="metricEndurance" placeholder="Npr. 60 sekundi">
+    <label>Napomena</label><textarea id="metricNotes" rows="2"></textarea>
+    <button id="saveMetric">Sačuvaj dopunske rezultate</button>
+   </div>`:""}`;
 
-    ${(metrics||[]).map(m=>`
-     <div class="item">
-      ${profile.role==="admin"?`
-       <strong>${esc(names[m.athlete_id]||"Nepoznat takmičar")}</strong>
-      `:""}
-
-      <div class="muted">Datum: ${esc((m.created_at||"").slice(0,10))}</div>
-
-      <p>Telesna masa: <strong>${esc(m.body_weight??"—")} kg</strong></p>
-      <p>Snaga stiska: <strong>${esc(m.grip_strength??"—")} kg</strong></p>
-      <p>Test snage: <strong>${esc(m.strength_result??"—")}</strong></p>
-      <p>Izdržljivost: <strong>${esc(m.endurance_result??"—")}</strong></p>
-
-      ${m.notes?`<p class="muted">Napomena: ${esc(m.notes)}</p>`:""}
-     </div>
-    `).join("")||'<p class="muted">Još nema unetih rezultata.</p>'}
+  function chartSvg(def,rows){
+   const [key,label,unit]=def;
+   const points=rows.map(r=>({date:r.test_date||"",value:Number(r[key])}))
+    .filter(p=>p.date&&Number.isFinite(p.value)&&p.value!==0);
+   if(!points.length)return "";
+   const W=620,H=190,L=42,R=18,T=18,B=34;
+   let min=Math.min(...points.map(p=>p.value)),max=Math.max(...points.map(p=>p.value));
+   if(min===max){min-=1;max+=1;}
+   const X=i=>L+(points.length===1?(W-L-R)/2:i*(W-L-R)/(points.length-1));
+   const Y=n=>T+(max-n)*(H-T-B)/(max-min);
+   const poly=points.map((p,i)=>`${X(i).toFixed(1)},${Y(p.value).toFixed(1)}`).join(" ");
+   const dots=points.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(p.value)}" r="4.5" fill="#236447" stroke="#fff" stroke-width="2"><title>${esc(p.date)}: ${p.value} ${unit}</title></circle>`).join("");
+   const dates=points.map((p,i)=>`<text x="${X(i)}" y="${H-9}" text-anchor="middle" font-size="10" fill="#718078">${esc(p.date.slice(5))}</text>`).join("");
+   return `<div class="progress-chart">
+    <div class="row"><strong>${label}</strong><span class="tag">${points[points.length-1].value} ${unit}</span></div>
+    <svg viewBox="0 0 ${W} ${H}" class="progress-svg" role="img" aria-label="Grafikon ${label}">
+     <line x1="${L}" y1="${T}" x2="${L}" y2="${H-B}" stroke="#dce7df"/>
+     <line x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}" stroke="#dce7df"/>
+     <polyline points="${poly}" fill="none" stroke="#236447" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+     ${dots}${dates}
+    </svg>
+    <div class="muted">Prikazano merenja: ${points.length}</div>
    </div>`;
+  }
+
+  async function loadProgress(athleteId){
+   const charts=$("progressCharts"),history=$("progressHistory"),summary=$("progressSummary");
+   charts.innerHTML='<p class="muted">Učitavanje...</p>';
+   history.innerHTML="";
+   const {data:results,error}=await db.from("test_results")
+    .select("*").eq("athlete_id",athleteId);
+   if(error){charts.innerHTML=err(error);return;}
+
+   const ids=[...new Set((results||[]).map(r=>r.session_id).filter(Boolean))];
+   let sessions=[];
+   if(ids.length){
+    const {data:s,error:sError}=await db.from("test_sessions")
+     .select("id,title,test_date").in("id",ids);
+    if(sError){charts.innerHTML=err(sError);return;}
+    sessions=s||[];
+   }
+   const sessionMap=Object.fromEntries(sessions.map(s=>[s.id,s]));
+   const rows=(results||[]).map(r=>({...r,...(sessionMap[r.session_id]||{})}))
+    .sort((a,b)=>(a.test_date||"").localeCompare(b.test_date||""));
+
+   const validWeight=rows.filter(r=>r.body_weight!=null&&r.body_weight!=="");
+   const validGrip=rows.filter(r=>r.grip_right!=null||r.grip_left!=null);
+   summary.innerHTML=`
+    <div class="stat"><span class="muted">Testiranja</span><strong>${rows.length}</strong><small>Sačuvanih rezultata</small></div>
+    <div class="stat"><span class="muted">Poslednja telesna masa</span><strong>${validWeight.length?validWeight[validWeight.length-1].body_weight+" kg":"—"}</strong><small>Poslednje merenje</small></div>
+    <div class="stat"><span class="muted">Poslednji stisak desne</span><strong>${validGrip.length&&validGrip[validGrip.length-1].grip_right!=null?validGrip[validGrip.length-1].grip_right+" kgf":"—"}</strong><small>Dinamometar</small></div>`;
+   if(!rows.length){
+    charts.innerHTML='<p class="muted">Još nema sačuvanih testiranja za ovog takmičara.</p>';
+    history.innerHTML='<p class="muted">Istorija će se pojaviti nakon prvog unosa rezultata.</p>';
+   }else{
+    charts.innerHTML=metricDefs.map(d=>chartSvg(d,rows)).filter(Boolean).join("")||
+     '<p class="muted">Nema numeričkih rezultata za grafički prikaz.</p>';
+    history.innerHTML=[...rows].reverse().map(r=>`
+     <div class="item">
+      <div class="row"><strong>${esc(r.title||"Testiranje")}</strong><span class="tag">${esc(r.test_date||"")}</span></div>
+      <div class="muted">${metricDefs.filter(d=>r[d[0]]!=null&&r[d[0]]!=="").map(d=>`${d[1]}: ${r[d[0]]} ${d[2]}`).join(" · ")||"Bez unetih merenja"}</div>
+      ${r.notes?`<p class="muted">${esc(r.notes)}</p>`:""}
+     </div>`).join("");
+   }
+  }
+
+  const selector=$("progressAthlete");
+  const selected=selector?selector.value:user.id;
+  await loadProgress(selected);
+  if(selector)selector.onchange=()=>loadProgress(selector.value);
 
   if(profile.role==="admin"){
    $("saveMetric").onclick=async()=>{
-    const athleteId=$("metricAthlete").value;
-    const weight=$("metricWeight").value;
-    const grip=$("metricGrip").value;
+    const athleteId=selector.value;
+    const weight=$("metricWeight").value,grip=$("metricGrip").value;
     const strength=$("metricStrength").value.trim();
     const endurance=$("metricEndurance").value.trim();
     const notes=$("metricNotes").value.trim();
-
-    if(!athleteId){
-     msg("Izaberite takmičara.");
-     return;
-    }
-
-    if(!weight&&!grip&&!strength&&!endurance&&!notes){
-     msg("Unesite bar jedan rezultat.");
-     return;
-    }
-
-    const payload={
-     athlete_id:athleteId,
-     body_weight:weight?Number(weight):null,
-     grip_strength:grip?Number(grip):null,
-     strength_result:strength||null,
-     endurance_result:endurance||null,
-     notes:notes||null
-    };
-
-    const {error}=await db.from("athlete_metrics").insert(payload);
-
-    if(error){
-     msg(error.message);
-     return;
-    }
-
-    await render();
-    msg("Rezultat je uspešno sačuvan.");
+    if(!weight&&!grip&&!strength&&!endurance&&!notes){msg("Unesite bar jedan rezultat.");return;}
+    const {error}=await db.from("athlete_metrics").insert({
+     athlete_id:athleteId,body_weight:weight?Number(weight):null,
+     grip_strength:grip?Number(grip):null,strength_result:strength||null,
+     endurance_result:endurance||null,notes:notes||null
+    });
+    if(error){msg(error.message);return;}
+    msg("Dopunski rezultat je sačuvan.");
+    $("metricWeight").value="";$("metricGrip").value="";
+    $("metricStrength").value="";$("metricEndurance").value="";$("metricNotes").value="";
    };
   }
-
   return;
  }
+
 if(active==="pregled"){
   const [{data:ws,error:workoutError,count:workoutCount},
          {data:logs,error:logError,count:logCount}] = await Promise.all([
